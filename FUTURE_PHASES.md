@@ -102,8 +102,8 @@ App Android standalone (independente do Reliquum) que:
 |------|--------|
 | A — Notification Inspector | ⏳ Pendente |
 | B — Habilitar Filtro de Pacote | ⏳ Pendente |
-| C — Endurecer Parser | 🔧 Código pronto, falta testes |
-| D — Testes e Build | ⏳ Pendente |
-| Extra 1 — Excluir simulator/ | ⏳ Pendente |
-| Extra 2 — App leitor de notificações | ⏳ Pendente |
-| Extra 3 — Commit GitHub | ⏳ Pendente |
+| C — Endurecer Parser | ✅ Concluído (código + 6 testes) |
+| D — Testes e Build | ✅ Concluído (131 testes verdes) |
+| Extra 1 — Excluir simulator/ | ✅ Concluído |
+| Extra 2 — App leitor de notificações | ✅ Concluído (notif-reader/) |
+| Extra 3 — Commit GitHub | ✅ Concluído |

@@ -52,6 +52,7 @@ Samsung Pay ──→ NotificationListenerService ──→ BalanceManager ─�
 │   └── src/main/java/.../webview/# ReactBridge (JavascriptInterface)
 ├── react-ui/                     # React frontend
 │   └── src/                      # Components, pages, hooks, styles
+├── notif-reader/                 # Standalone notification inspection app (saves to JSON)
 └── build.gradle.kts              # AGP 8.13.2
 ```
 
