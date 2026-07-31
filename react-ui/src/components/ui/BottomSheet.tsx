@@ -1,0 +1,117 @@
+import { useRef, useCallback, useState } from 'react';
+import type { TransactionType, CategoryKey, CurrencyCode, CategoryConfig } from '../../types';
+import type { StoreActions } from '../../hooks/useStore';
+import { CATS, EXP_CATS, INC_CATS, SYM, CURRENCY_LOCALE } from '../../data/mockData';
+import { Icon } from './Icon';
+import { SegmentedControl } from './SegmentedControl';
+
+interface BottomSheetProps {
+  open: boolean;
+  type: TransactionType;
+  amtStr: string;
+  chip: CategoryKey;
+  currency: CurrencyCode;
+  userCats?: Record<string, CategoryConfig>;
+  onClose: StoreActions['closeSheet'];
+  onTypeChange: StoreActions['setType'];
+  onAmtChange: StoreActions['setAmtStr'];
+  onChipChange: StoreActions['setChip'];
+  onConfirm: StoreActions['addTx'];
+}
+
+export function BottomSheet({ open, type, amtStr, chip, currency, userCats, onClose, onTypeChange, onAmtChange, onChipChange, onConfirm }: BottomSheetProps) {
+  const grabRef = useRef<HTMLDivElement>(null);
+  const [dragStart, setDragStart] = useState<number | null>(null);
+
+  const handleGrabDown = useCallback((e: React.PointerEvent) => {
+    setDragStart(e.clientY);
+    grabRef.current?.setPointerCapture(e.pointerId);
+  }, []);
+
+  const handleGrabMove = useCallback((e: React.PointerEvent) => {
+    if (dragStart === null) return;
+    const dy = Math.max(0, e.clientY - dragStart);
+    const sheet = grabRef.current?.parentElement;
+    if (sheet) sheet.style.transform = `translateY(${dy}px)`;
+  }, [dragStart]);
+
+  const handleGrabUp = useCallback((e: React.PointerEvent) => {
+    if (dragStart === null) return;
+    const dy = e.clientY - dragStart;
+    setDragStart(null);
+    const sheet = grabRef.current?.parentElement;
+    if (sheet) sheet.style.transform = '';
+    if (dy > 90) onClose();
+  }, [dragStart, onClose]);
+
+  const handleKey = useCallback((k: string) => {
+    if (k === 'del') {
+      onAmtChange(amtStr.slice(0, -1) || '0');
+    } else if (k === '.') {
+      if (!amtStr.includes('.')) onAmtChange(amtStr + '.');
+    } else {
+      const [i, d] = amtStr.split('.');
+      if (d !== undefined && d.length >= 2) return;
+      if (d === undefined && i.replace(/[^0-9]/g, '').length >= 5) return;
+      onAmtChange(amtStr === '0' ? k : amtStr + k);
+    }
+  }, [amtStr, onAmtChange]);
+
+  const builtInCats = type === 'expense' ? EXP_CATS : INC_CATS;
+  const allCats = userCats ? { ...CATS, ...userCats } : CATS;
+  // User-created categories that aren't already in the built-in list
+  const userCatKeys = userCats ? Object.keys(userCats).filter(k => !builtInCats.includes(k)) : [];
+  const cats = [...builtInCats, ...userCatKeys];
+  const [intPart, decPart] = amtStr.split('.');
+  const displayVal = Number(intPart).toLocaleString(CURRENCY_LOCALE[currency]) + (decPart !== undefined ? '.' + decPart : '');
+  const ok = parseFloat(amtStr) > 0;
+
+  const handleConfirm = useCallback(() => {
+    onConfirm();
+  }, [onConfirm]);
+
+  return (
+    <>
+      <div className={`scrim${open ? ' open' : ''}`} onClick={onClose} />
+      <div className={`sheet${open ? ' open' : ''}`}>
+        <div ref={grabRef} className="grab" onPointerDown={handleGrabDown} onPointerMove={handleGrabMove} onPointerUp={handleGrabUp} />
+        <div className="sheet-head">
+          <span className="label">New entry</span>
+          <button className="icon-btn" aria-label="Close" onClick={onClose}>
+            <svg className="ic"><use href="#i-x" /></svg>
+          </button>
+        </div>
+        <SegmentedControl
+          options={[{ key: 'expense', label: 'Expense' }, { key: 'income', label: 'Income' }]}
+          value={type}
+          onChange={(k) => onTypeChange(k as TransactionType)}
+          className="mb-1"
+        />
+        <div className="amount-display">
+          <span className="cur">{SYM[currency]}</span>
+          <b>{displayVal}</b>
+          <span className="caret" />
+        </div>
+        <div className="chips">
+          {cats.map(k => (
+            <button key={k} className={`chip${k === chip ? ' is-sel' : ''}`} style={{ '--c': allCats[k]?.cssVar || 'var(--muted)' } as React.CSSProperties} onClick={() => onChipChange(k)}>
+              <span className="cic"><Icon name={allCats[k]?.icon || 'i-coin'} /></span>
+              {allCats[k]?.label || k}
+            </button>
+          ))}
+        </div>
+        <div className="keypad">
+          {['1','2','3','4','5','6','7','8','9','.','0'].map(k => (
+            <button key={k} className="key" onClick={() => handleKey(k)}>{k}</button>
+          ))}
+          <button className="key" onClick={() => handleKey('del')} aria-label="Delete">
+            <svg className="ic" style={{ width: 22, height: 22 }}><use href="#i-del" /></svg>
+          </button>
+        </div>
+        <button className={`cta${type === 'income' ? ' is-income' : ''}`} disabled={!ok} onClick={handleConfirm}>
+          {type === 'expense' ? 'Add expense' : 'Add income'}
+        </button>
+      </div>
+    </>
+  );
+}
