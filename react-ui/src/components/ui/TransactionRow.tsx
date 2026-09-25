@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import type { Transaction, CurrencyCode, CategoryConfig } from '../../types';
 import { CATS } from '../../data/mockData';
 import { fmt } from '../../utils/formatters';
-import { Icon } from './Icon';
+import { CatIcon } from './CatIcon';
 
 interface Props {
   transaction: Transaction;
@@ -25,7 +25,7 @@ export function TransactionRow({ transaction: t, index = 0, currency, userCats, 
   return (
     <div className="tx-row" style={{ animationDelay: delay + 'ms' }} onClick={handleClick}>
       <span className="tx-row-ic" style={{ background: c.color + '1F' }}>
-        <Icon name={c.icon} />
+        <CatIcon name={c.icon} />
       </span>
       <div className="tx-row-main">
         <p className="tx-row-name">{t.name}</p>

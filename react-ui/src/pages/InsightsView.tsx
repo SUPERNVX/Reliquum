@@ -28,12 +28,19 @@ export function InsightsView({ state }: InsightsViewProps) {
     key: k,
     label: allCats[k]?.label || k,
     value: v,
-    color: allCats[k]?.cssVar || 'var(--muted)',
+    color: allCats[k]?.color || allCats[k]?.cssVar || 'var(--muted)',
   }));
 
   const lastMonth = calcLastMonthSpent(state.tx);
   const monthLabs = getMonthLabels();
-  const prevLabel = monthLabs[monthLabs.length - 2]; // e.g. 'Jun'
+  // Monthly envelopes: builtin expense cats + custom expense cats
+  // (custom cats default to expense when `kind` is missing).
+  const envelopeKeys = [
+    ...EXP_CATS,
+    ...Object.keys(state.userCats).filter(
+      k => !(k in CATS) && (state.userCats[k].kind ?? 'expense') === 'expense',
+    ),
+  ];  const prevLabel = monthLabs[monthLabs.length - 2]; // e.g. 'Jun'
   const dPct = lastMonth > 0
     ? Math.round((lastMonth - total) / lastMonth * 100)
     : 0;
@@ -70,13 +77,13 @@ export function InsightsView({ state }: InsightsViewProps) {
             <h3>Monthly envelopes</h3>
           </div>
         </div>
-        {EXP_CATS.map((k, i) => (
+        {envelopeKeys.map((k, i) => (
           <BudgetBar
             key={k}
             label={allCats[k]?.label || k}
             spent={totals[k] || 0}
             budget={0}
-            color={allCats[k]?.cssVar || 'var(--muted)'}
+            color={allCats[k]?.color || allCats[k]?.cssVar || 'var(--muted)'}
             currency={state.currency}
             delay={i * 70 + 150}
           />

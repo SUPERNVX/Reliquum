@@ -267,4 +267,27 @@ class TransactionDaoTest {
         // Assert: o flow deve ter emitido ao menos uma vez
         assertTrue("Flow não emitiu valores", flowTransactions.isNotEmpty())
     }
+
+    // =========================================================================
+    // Testes de updateFields (edição via lápis)
+    // =========================================================================
+
+    @Test
+    fun updateFields_changes_merchant_amount_and_timestamp() = runBlocking {
+        // Arrange
+        transactionDao.insert(Transaction("Old Store", 10.0, 100L, 90.0))
+        val id = transactionDao.getAllTransactions().first()[0].id
+
+        // Act
+        transactionDao.updateFields(id, "New Store", 25.0, 200L)
+        val saved = transactionDao.getById(id)
+
+        // Assert
+        assertEquals("New Store", saved?.merchant)
+        assertEquals(25.0, saved?.amount ?: 0.0, 0.001)
+        assertEquals(200L, saved?.timestamp)
+        // resultingBalance e categoria são preservados
+        assertEquals(90.0, saved?.resultingBalance ?: 0.0, 0.001)
+        assertEquals("other", saved?.category)
+    }
 }

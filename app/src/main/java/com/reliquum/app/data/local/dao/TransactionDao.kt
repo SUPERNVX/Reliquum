@@ -40,6 +40,14 @@ interface TransactionDao {
     suspend fun updateCategory(id: Long, cat: String)
 
     /**
+     * Atualiza os campos editáveis de uma transação (nome, valor, data).
+     * O ajuste do saldo resultante é feito pelo chamador dentro da
+     * mesma transação do banco (ver ReactBridge.updateTransaction).
+     */
+    @Query("UPDATE transactions SET merchant = :merchant, amount = :amount, timestamp = :timestamp WHERE id = :id")
+    suspend fun updateFields(id: Long, merchant: String, amount: Double, timestamp: Long)
+
+    /**
      * Retorna uma transação pelo seu ID.
      */
     @Query("SELECT * FROM transactions WHERE id = :id")

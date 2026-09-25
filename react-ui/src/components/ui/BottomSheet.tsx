@@ -2,7 +2,7 @@ import { useRef, useCallback, useState } from 'react';
 import type { TransactionType, CategoryKey, CurrencyCode, CategoryConfig } from '../../types';
 import type { StoreActions } from '../../hooks/useStore';
 import { CATS, EXP_CATS, INC_CATS, SYM, CURRENCY_LOCALE } from '../../data/mockData';
-import { Icon } from './Icon';
+import { CatIcon } from './CatIcon';
 import { SegmentedControl } from './SegmentedControl';
 
 interface BottomSheetProps {
@@ -94,8 +94,8 @@ export function BottomSheet({ open, type, amtStr, chip, currency, userCats, onCl
         </div>
         <div className="chips">
           {cats.map(k => (
-            <button key={k} className={`chip${k === chip ? ' is-sel' : ''}`} style={{ '--c': allCats[k]?.cssVar || 'var(--muted)' } as React.CSSProperties} onClick={() => onChipChange(k)}>
-              <span className="cic"><Icon name={allCats[k]?.icon || 'i-coin'} /></span>
+            <button key={k} className={`chip${k === chip ? ' is-sel' : ''}`} style={{ '--c': allCats[k]?.cssVar || allCats[k]?.color || 'var(--muted)' } as React.CSSProperties} onClick={() => onChipChange(k)}>
+              <span className="cic"><CatIcon name={allCats[k]?.icon || 'Coins'} /></span>
               {allCats[k]?.label || k}
             </button>
           ))}

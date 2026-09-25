@@ -46,6 +46,13 @@
             android:text="Atualizar log" />
 
         <Button
+            android:id="@+id/btn_rebind"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Reconectar listener" />
+
+        <Button
             android:id="@+id/btn_share"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

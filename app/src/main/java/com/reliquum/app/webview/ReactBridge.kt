@@ -26,7 +26,8 @@ class ReactBridge(
     private val balanceRepo: BalanceRepository,
     private val transactionRepository: TransactionRepository,
     private val serviceController: ServiceController,
-    private val bridgeCache: BridgeCache? = null
+    private val bridgeCache: BridgeCache? = null,
+    private val onExportCsv: ((csvContent: String, fileName: String) -> Unit)? = null
 ) {
     companion object {
         const val NAME = "ReliquumBridge"
@@ -255,6 +256,19 @@ class ReactBridge(
      */
     @JavascriptInterface
     fun recordTransaction(merchant: String, amount: String, category: String = "other"): String {
+        return recordTransactionImpl(merchant, amount, category, 0L)
+    }
+
+    /**
+     * Overload with explicit timestamp (epoch millis, e.g. CSV import).
+     * Falls back to now when the timestamp is invalid.
+     */
+    @JavascriptInterface
+    fun recordTransaction(merchant: String, amount: String, category: String, timestamp: String): String {
+        return recordTransactionImpl(merchant, amount, category, timestamp.toLongOrNull() ?: 0L)
+    }
+
+    private fun recordTransactionImpl(merchant: String, amount: String, category: String, timestamp: Long): String {
         return try {
             val amt = amount.toDoubleOrNull()
             if (amt == null || amt <= 0) {
@@ -266,7 +280,7 @@ class ReactBridge(
             val result = ParseResult(
                 merchant = if (merchant.isBlank()) "Manual entry" else merchant,
                 amount = amt,
-                timestamp = System.currentTimeMillis(),
+                timestamp = if (timestamp > 0) timestamp else System.currentTimeMillis(),
                 category = category
             )
             runWrite {
@@ -293,6 +307,19 @@ class ReactBridge(
      */
     @JavascriptInterface
     fun addIncomeTransaction(merchant: String, amount: String, category: String = "other"): String {
+        return addIncomeTransactionImpl(merchant, amount, category, 0L)
+    }
+
+    /**
+     * Overload with explicit timestamp (epoch millis, e.g. CSV import).
+     * Falls back to now when the timestamp is invalid.
+     */
+    @JavascriptInterface
+    fun addIncomeTransaction(merchant: String, amount: String, category: String, timestamp: String): String {
+        return addIncomeTransactionImpl(merchant, amount, category, timestamp.toLongOrNull() ?: 0L)
+    }
+
+    private fun addIncomeTransactionImpl(merchant: String, amount: String, category: String, timestamp: Long): String {
         return try {
             val amt = amount.toDoubleOrNull()
             if (amt == null || amt <= 0) {
@@ -310,7 +337,7 @@ class ReactBridge(
                         Transaction(
                             merchant = if (merchant.isBlank()) "Manual income" else merchant,
                             amount = amt,
-                            timestamp = System.currentTimeMillis(),
+                            timestamp = if (timestamp > 0) timestamp else System.currentTimeMillis(),
                             resultingBalance = newBalance,
                             isExpense = false,
                             category = category
@@ -322,6 +349,63 @@ class ReactBridge(
             JSONObject().apply { put("success", true) }.toString()
         } catch (e: Exception) {
             Log.e(TAG, "addIncomeTransaction error", e)
+            JSONObject().apply {
+                put("success", false)
+                put("error", e.message ?: "Unknown error")
+            }.toString()
+        }
+    }
+
+    // ── Update Transaction (merchant / amount / timestamp) ───────────────
+
+    /**
+     * Updates an existing transaction's merchant, amount and timestamp,
+     * adjusting the global balance by the signed delta (atomic).
+     *
+     * Delta math: newBalance = current - signedOld + signedNew, where
+     * signed = -amount for expenses, +amount for income.
+     */
+    @JavascriptInterface
+    fun updateTransaction(id: String, merchant: String, amount: String, timestamp: String): String {
+        return try {
+            val txId = id.toLongOrNull()
+            val amt = amount.toDoubleOrNull()
+            val ts = timestamp.toLongOrNull()
+            if (txId == null || amt == null || amt <= 0 || ts == null || ts <= 0) {
+                return JSONObject().apply {
+                    put("success", false)
+                    put("error", "Invalid id, amount or timestamp")
+                }.toString()
+            }
+            val name = if (merchant.isBlank()) "Manual entry" else merchant.trim()
+            var found = false
+            runWrite {
+                val t = transactionRepository.getById(txId)
+                    ?: transactionRepository.getByTimestamp(txId)
+                if (t == null) {
+                    Log.w(TAG, "updateTransaction: not found id=$id")
+                    return@runWrite
+                }
+                found = true
+                balanceRepo.executeInTransaction {
+                    val currentBalance = balanceManager.getBalanceFlow().first()
+                    val signedOld = if (t.isExpense) -t.amount else t.amount
+                    val signedNew = if (t.isExpense) -amt else amt
+                    balanceManager.updateBalance(currentBalance - signedOld + signedNew)
+                    transactionRepository.updateFields(t.id, name, amt, ts)
+                }
+                bridgeCache?.refresh()
+            }
+            if (found) {
+                JSONObject().apply { put("success", true) }.toString()
+            } else {
+                JSONObject().apply {
+                    put("success", false)
+                    put("error", "Transaction not found")
+                }.toString()
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "updateTransaction error", e)
             JSONObject().apply {
                 put("success", false)
                 put("error", e.message ?: "Unknown error")
@@ -344,6 +428,44 @@ class ReactBridge(
             JSONObject().apply { put("success", true) }.toString()
         } catch (e: Exception) {
             Log.e(TAG, "resetAllData error", e)
+            JSONObject().apply {
+                put("success", false)
+                put("error", e.message ?: "Unknown error")
+            }.toString()
+        }
+    }
+
+    // ── Export CSV (via Storage Access Framework picker) ──────────────────
+
+    /**
+     * Hands CSV content to the Activity, which opens the system file picker
+     * (ACTION_CREATE_DOCUMENT) so the user chooses where to save.
+     * The actual write happens in MainActivity when the picker returns.
+     */
+    @JavascriptInterface
+    fun exportCsv(csvContent: String, fileName: String): String {
+        return try {
+            val handler = onExportCsv
+            if (handler == null) {
+                return JSONObject().apply {
+                    put("success", false)
+                    put("error", "not_available")
+                }.toString()
+            }
+            if (csvContent.isBlank()) {
+                return JSONObject().apply {
+                    put("success", false)
+                    put("error", "Empty CSV")
+                }.toString()
+            }
+            val safeName = fileName.ifBlank { "reliquum-statement.csv" }
+            handler(csvContent, safeName)
+            JSONObject().apply {
+                put("success", true)
+                put("mode", "picker")
+            }.toString()
+        } catch (e: Exception) {
+            Log.e(TAG, "exportCsv error", e)
             JSONObject().apply {
                 put("success", false)
                 put("error", e.message ?: "Unknown error")

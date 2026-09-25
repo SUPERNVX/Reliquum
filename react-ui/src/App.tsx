@@ -11,6 +11,9 @@ import { ProfileView } from './pages/ProfileView';
 import { OnboardingView } from './pages/OnboardingView';
 import { BottomSheet } from './components/ui/BottomSheet';
 import { TransactionDetail } from './components/ui/TransactionDetail';
+import { ExportSheet } from './components/ui/ExportSheet';
+import { ImportSheet } from './components/ui/ImportSheet';
+import { Modal } from './components/ui/Modal';
 import { Toast } from './components/ui/Toast';
 import { PermissionBanner } from './components/ui/PermissionBanner';
 
@@ -149,7 +152,23 @@ export default function App() {
               onReverse={actions.reverseTx}
               onUpdateTxCat={actions.updateTxCat}
               onAddCat={actions.addCat}
+              onUpdateCat={actions.updateCat}
+              onRemoveCat={actions.removeCat}
+              onUpdateTx={actions.updateTx}
             />
+            <ExportSheet state={state} actions={actions} />
+            <ImportSheet state={state} actions={actions} />
+            <Modal
+              open={state.resetOpen}
+              onClose={actions.closeReset}
+              title="Reset all data?"
+              message="This will permanently erase all transactions, balance, and settings. The app will restart as if freshly installed."
+            >
+              <div className="confirm-btns">
+                <button className="confirm-cancel" onClick={actions.closeReset}>Cancel</button>
+                <button className="confirm-danger" onClick={() => { actions.closeReset(); actions.resetAllData(); }}>Reset</button>
+              </div>
+            </Modal>
             <Toast message={state.toastMsg} />
           </div>
         </div>

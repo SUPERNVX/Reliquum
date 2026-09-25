@@ -5,11 +5,6 @@ import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { Icon } from '../components/ui/Icon';
 import { bridgeAvailable } from '../hooks/bridge';
 
-const NOW = new Date();
-const MONTH_NAME = NOW.toLocaleString('en-US', { month: 'long' });
-const MONTH_SHORT = NOW.toLocaleString('en-US', { month: 'short' }).toLowerCase();
-const YEAR = NOW.getFullYear();
-
 interface ProfileViewProps {
   state: StoreState;
   actions: StoreActions;
@@ -21,7 +16,6 @@ export function ProfileView({ state, actions }: ProfileViewProps) {
   const [editRates, setEditRates] = useState(false);
   const [eurRate, setEurRate] = useState(String(RATES.EUR));
   const [brlRate, setBrlRate] = useState(String(RATES.BRL));
-  const [resetOpen, setResetOpen] = useState(false);
 
   // Refresh permission whenever ProfileView mounts (tab switch)
   // App.tsx already handles visibilitychange globally
@@ -228,46 +222,22 @@ export function ProfileView({ state, actions }: ProfileViewProps) {
             <h3>Your records</h3>
           </div>
         </div>
-        <button className="row-btn" onClick={() => {
-          const rows = [['Date', 'Name', 'Category', `Amount (${state.currency})`, 'Note']]
-            .concat(state.tx.map(t => [t.iso, t.name, t.cat, t.amt.toFixed(2), t.note || '']));
-          const csv = rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n');
-          const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-          const a = document.createElement('a');
-          a.href = url; a.download = `reliquum-statement-${MONTH_SHORT}-${YEAR}.csv`;
-          document.body.appendChild(a); a.click(); a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 800);
-          actions.toast('Statement exported · CSV');
-        }}>
+        <button className="row-btn" onClick={actions.openExport}>
           <span className="set-ic"><Icon name="i-dl" size={18} /></span>
-          <b>Export {MONTH_NAME} statement</b>
+          <b>Export statement</b>
           <svg className="ic chev" style={{ width: 17, height: 17 }}><use href="#i-chev" /></svg>
         </button>
-        <button className="row-btn" onClick={() => setResetOpen(true)} style={{ color: 'var(--danger, #e5484d)' }}>
+        <button className="row-btn" onClick={actions.openReset} style={{ color: 'var(--danger, #e5484d)' }}>
           <span className="set-ic"><Icon name="i-coin" size={18} /></span>
           <b>Reset all data</b>
           <svg className="ic chev" style={{ width: 17, height: 17 }}><use href="#i-chev" /></svg>
         </button>
+        <button className="row-btn" onClick={actions.openImport}>
+          <span className="set-ic"><span style={{ display: 'inline-flex', transform: 'rotate(180deg)' }}><Icon name="i-dl" size={18} /></span></span>
+          <b>Import statement</b>
+          <svg className="ic chev" style={{ width: 17, height: 17 }}><use href="#i-chev" /></svg>
+        </button>
       </div>
-
-      {/* ── Reset confirmation dialog ──────────────────────── */}
-      <div className={`scrim${resetOpen ? ' open' : ''}`} onClick={() => setResetOpen(false)} />
-      <div className={`confirm-card${resetOpen ? ' open' : ''}`}>
-        <p className="confirm-title">Reset all data?</p>
-        <p className="confirm-msg">
-          This will permanently erase all transactions, balance, and settings. The app will restart as if freshly installed.
-        </p>
-        <div className="confirm-btns">
-          <button className="confirm-cancel" onClick={() => setResetOpen(false)}>Cancel</button>
-          <button className="confirm-danger" onClick={() => { setResetOpen(false); actions.resetAllData(); }}>Reset</button>
-        </div>
-      </div>
-
-      {/* ── Foot ──────────────────────────────────────────────── */}
-      <p className="foot">
-        {state.bridgeAvailable ? 'Connected to Android · ' : ''}
-        Reliquum v2.5 — a quiet ledger for loud lives.
-      </p>
     </div>
   );
 }

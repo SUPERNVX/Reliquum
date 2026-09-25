@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import type { Transaction, CurrencyCode, CategoryConfig } from '../../types';
 import { CATS } from '../../data/mockData';
 import { fmt } from '../../utils/formatters';
-import { Icon } from './Icon';
+import { CatIcon } from './CatIcon';
 
 interface Props {
   transaction: Transaction;
@@ -27,8 +27,8 @@ export function TransactionItem({ transaction: t, isNew, currency, userCats, onO
   ].filter(Boolean).join(' ');
 
   return (
-    <div className={cls} onClick={handleClick} style={{ '--c': c.cssVar } as React.CSSProperties}>
-      <span className="tx-ic"><Icon name={c.icon} /></span>
+    <div className={cls} onClick={handleClick} style={{ '--c': c.cssVar || c.color } as React.CSSProperties}>
+      <span className="tx-ic"><CatIcon name={c.icon} /></span>
       <div className="tx-main">
         <b>{t.name}</b>
         <span>{c.label} · {t.day}{t.time ? ' · ' + t.time : ''}</span>

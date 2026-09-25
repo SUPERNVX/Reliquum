@@ -270,6 +270,64 @@ class ReactBridgeTest {
         coVerify(exactly = 0) { transactionRepo.updateCategory(any(), any()) }
     }
 
+    // ── updateTransaction ───────────────────────────────────────────────
+
+    @Test
+    fun `updateTransaction with valid data adjusts balance by delta`() = runTest {
+        val tx = Transaction(merchant = "Store", amount = 25.0, timestamp = 1000L, resultingBalance = 75.0, id = 1L, isExpense = true)
+        coEvery { transactionRepo.getById(1L) } returns tx
+        stubExecuteInTransaction()
+        balanceFlow.value = 100.0
+
+        bridge.updateTransaction("1", "Store", "30.00", "2000")
+
+        // Expense grew 25 -> 30: balance 100 - 5 = 95
+        val balSlot = slot<Double>()
+        coVerify { balanceManager.updateBalance(capture(balSlot)) }
+        assertTrue(balSlot.captured == 95.0)
+        coVerify { transactionRepo.updateFields(1L, "Store", 30.0, 2000L) }
+    }
+
+    @Test
+    fun `updateTransaction income adjusts balance upward`() = runTest {
+        val tx = Transaction(merchant = "Job", amount = 100.0, timestamp = 1000L, resultingBalance = 200.0, id = 2L, isExpense = false)
+        coEvery { transactionRepo.getById(2L) } returns tx
+        stubExecuteInTransaction()
+        balanceFlow.value = 200.0
+
+        bridge.updateTransaction("2", "Job", "150.00", "3000")
+
+        // Income grew 100 -> 150: balance 200 + 50 = 250
+        val balSlot = slot<Double>()
+        coVerify { balanceManager.updateBalance(capture(balSlot)) }
+        assertTrue(balSlot.captured == 250.0)
+        coVerify { transactionRepo.updateFields(2L, "Job", 150.0, 3000L) }
+    }
+
+    @Test
+    fun `updateTransaction with invalid amount does not execute`() {
+        bridge.updateTransaction("1", "Store", "abc", "2000")
+
+        coVerify(exactly = 0) { transactionRepo.updateFields(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `updateTransaction with zero amount does not execute`() {
+        bridge.updateTransaction("1", "Store", "0", "2000")
+
+        coVerify(exactly = 0) { transactionRepo.updateFields(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `updateTransaction when not found does not update`() = runTest {
+        coEvery { transactionRepo.getById(999L) } returns null
+        coEvery { transactionRepo.getByTimestamp(999L) } returns null
+
+        bridge.updateTransaction("999", "Store", "10.00", "2000")
+
+        coVerify(exactly = 0) { transactionRepo.updateFields(any(), any(), any(), any()) }
+    }
+
     // ── resetAllData ────────────────────────────────────────────
 
     @Test

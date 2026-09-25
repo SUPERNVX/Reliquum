@@ -1,13 +1,12 @@
 package com.reliquum.notifreader
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
-import android.content.ServiceConnection
 import android.os.Bundle
-import android.os.IBinder
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
@@ -17,20 +16,8 @@ import java.util.Locale
 
 class MainActivity : Activity() {
 
-    private var service: NotificationReaderService? = null
     private lateinit var logText: TextView
-
-    private val connection = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName, binder: IBinder) {
-            service = (binder as NotificationReaderService.LocalBinder).getService()
-            updateStatus()
-        }
-
-        override fun onServiceDisconnected(name: ComponentName) {
-            service = null
-            updateStatus()
-        }
-    }
+    private lateinit var statusText: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,10 +25,15 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
 
         logText = findViewById(R.id.log_text)
+        statusText = findViewById(R.id.status_text)
 
         findViewById<Button>(R.id.btn_grant).setOnClickListener { openAccessSettings() }
         findViewById<Button>(R.id.btn_inspect).setOnClickListener { inspect() }
-        findViewById<Button>(R.id.btn_refresh).setOnClickListener { showLog() }
+        findViewById<Button>(R.id.btn_refresh).setOnClickListener {
+            updateStatus()
+            showLog()
+        }
+        findViewById<Button>(R.id.btn_rebind).setOnClickListener { rebind() }
         findViewById<Button>(R.id.btn_share).setOnClickListener { shareLog() }
         findViewById<Button>(R.id.btn_clear).setOnClickListener {
             NotificationLog.clear(this)
@@ -52,26 +44,50 @@ class MainActivity : Activity() {
         showLog()
     }
 
-    override fun onStart() {
-        super.onStart()
-        bindService(Intent(this, NotificationReaderService::class.java), connection, Context.BIND_AUTO_CREATE)
-    }
-
-    override fun onStop() {
-        super.onStop()
-        unbindService(connection)
+    override fun onResume() {
+        super.onResume()
+        updateStatus()
+        showLog()
     }
 
     private fun inspect() {
-        val svc = service
+        val svc = NotificationReaderService.connectedInstance
         if (svc == null) {
-            Toast.makeText(this, "Serviço não conectado — conceda o acesso a notificações", Toast.LENGTH_LONG).show()
+            AlertDialog.Builder(this)
+                .setTitle("Listener desconectado")
+                .setMessage(
+                    "O Android ainda não conectou o leitor.\n\n" +
+                        "1. Toque em CONCEDER e marque o app na lista.\n" +
+                        "2. Toque em RECONECTAR.\n" +
+                        "3. Deixe a notificação da compra visível no shade e toque em INSPECIONAR."
+                )
+                .setPositiveButton("Abrir configurações") { _, _ -> openAccessSettings() }
+                .setNegativeButton("Fechar", null)
+                .show()
             return
         }
-        runCatching { svc.inspectActive() }
-            .onFailure { Toast.makeText(this, "Falha na inspeção: ${it.message}", Toast.LENGTH_LONG).show() }
-            .onSuccess { Toast.makeText(this, "Inspeção concluída — veja o log", Toast.LENGTH_SHORT).show() }
+        val count = runCatching { svc.inspectActive() }.getOrElse {
+            Toast.makeText(this, "Falha na inspeção: ${it.message}", Toast.LENGTH_LONG).show()
+            return
+        }
+        when {
+            count < 0 -> Toast.makeText(this, "Falha ao ler ativas", Toast.LENGTH_LONG).show()
+            count == 0 -> Toast.makeText(this, "Nenhuma notificação ativa no shade", Toast.LENGTH_LONG).show()
+            else -> Toast.makeText(this, "$count notificações registradas", Toast.LENGTH_SHORT).show()
+        }
         showLog()
+    }
+
+    private fun rebind() {
+        runCatching {
+            NotificationListenerService.requestRebind(
+                ComponentName(this, NotificationReaderService::class.java)
+            )
+            Toast.makeText(this, "Reconexão solicitada — aguarde 5s", Toast.LENGTH_SHORT).show()
+        }.onFailure {
+            Toast.makeText(this, "Falha no rebind: ${it.message}", Toast.LENGTH_LONG).show()
+        }
+        statusText.postDelayed({ updateStatus() }, 3000)
     }
 
     private fun openAccessSettings() {
@@ -91,8 +107,9 @@ class MainActivity : Activity() {
 
     private fun updateStatus() {
         val access = if (isNotificationAccessGranted()) "Concedido" else "Negado"
-        val connected = if (service != null) "Serviço ativo" else "Serviço desconectado"
-        findViewById<TextView>(R.id.status_text).text = "Acesso a notificações: $access\n$connected"
+        val connected = if (NotificationReaderService.isConnected()) "Listener conectado" else "Listener DESCONECTADO"
+        val count = NotificationLog.read(this).length()
+        statusText.text = "Acesso a notificações: $access\n$connected\nRegistros: $count"
     }
 
     private fun showLog() {

@@ -18,7 +18,14 @@ import com.reliquum.app.data.local.entity.Transaction
  * - balance: Tabela de linha única para o saldo global
  * - transactions: Log append-only de transações processadas
  *
- * v5: Added fallbackToDestructiveMigration for v1-v3 upgrades, explicit MIGRATION_4_5
+ * REGRA DE OURO: nunca usar fallbackToDestructiveMigration().
+ * Updates do app (mesma assinatura) preservam o arquivo SQLite;
+ * destructive migration apagaria todas as transações do usuário.
+ * Toda mudança de schema exige Migration(x, y) não-destrutiva
+ * (ALTER TABLE / CREATE TABLE IF NOT EXISTS).
+ *
+ * v5: MIGRATION_4_5 explícita (última migração destrutiva aceita,
+ * pois v4 já havia limpado dados no Float → Double).
  * v4: Float → Double migration (destructive, all data cleared)
  */
 @Database(
@@ -35,11 +42,12 @@ abstract class AppDatabase : RoomDatabase() {
         private const val DATABASE_NAME = "reliquum_database"
 
         /**
-         * MIGRATION_4_5: explicit destructive migration v4 → v5.
-         * fallbackToDestructiveMigration() handles any older DB versions
-         * (v1–v3) that lack a direct migration path to v5.
-         * Acceptable because v4 already wiped data (Float → Double).
-         * Future schema changes must use non-destructive migrations.
+         * MIGRATION_4_5: explícita v4 → v5 (histórica, destrutiva).
+         * Mantida apenas para quem ainda está em v4.
+         * NÃO readicionar fallbackToDestructiveMigration():
+         * updates futuros sem migration explícita devem CRASHAR em dev
+         * (para o erro ser percebido) em vez de apagar dados do usuário.
+         * Novas mudanças de schema: criar MIGRATION_x_y não-destrutiva.
          */
         private val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -87,7 +95,6 @@ abstract class AppDatabase : RoomDatabase() {
                 DATABASE_NAME
             )
                 .addMigrations(MIGRATION_4_5)
-                .fallbackToDestructiveMigration()
                 .build()
         }
     }

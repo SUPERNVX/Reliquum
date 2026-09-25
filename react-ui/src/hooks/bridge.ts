@@ -59,11 +59,13 @@ declare global {
       toggleMonitoring: () => string;
       isNotificationAccessGranted: () => string;
       openNotificationSettings: () => void;
-      recordTransaction: (merchant: string, amount: string) => string;
-      addIncomeTransaction: (merchant: string, amount: string) => string;
+      recordTransaction: (merchant: string, amount: string, category?: string, timestamp?: string) => string;
+      addIncomeTransaction: (merchant: string, amount: string, category?: string, timestamp?: string) => string;
       deleteTransaction: (id: string) => string;
       updateTransactionCategory: (id: string, category: string) => string;
+      updateTransaction: (id: string, merchant: string, amount: string, timestamp: string) => string;
       resetAllData: () => string;
+      exportCsv: (csvContent: string, fileName: string) => string;
     };
   }
 }
@@ -187,10 +189,13 @@ export function openNotificationSettings(): void {
 /**
  * Record an income transaction in the Android backend via the bridge.
  * Saves the transaction record AND updates balance in Room DB.
+ * Optional timestamp (epoch millis) preserves original dates on import.
  */
-export function recordIncomeTransaction(merchant: string, amount: number, category: string = 'other'): boolean {
+export function recordIncomeTransaction(merchant: string, amount: number, category: string = 'other', timestamp?: number): boolean {
   try {
-    const raw = window.ReliquumBridge!.addIncomeTransaction(merchant, amount.toFixed(2), category);
+    const raw = timestamp
+      ? window.ReliquumBridge!.addIncomeTransaction(merchant, amount.toFixed(2), category, String(timestamp))
+      : window.ReliquumBridge!.addIncomeTransaction(merchant, amount.toFixed(2), category);
     const res = JSON.parse(raw);
     return res.success === true;
   } catch {
@@ -217,10 +222,13 @@ export function fetchInstallTime(): number | null {
  * Record an expense transaction in the Android backend via the bridge.
  * Calls BalanceManager.deductTransaction which atomically
  * deducts the balance AND saves the transaction record.
+ * Optional timestamp (epoch millis) preserves original dates on import.
  */
-export function recordTransaction(merchant: string, amount: number, category: string = 'other'): boolean {
+export function recordTransaction(merchant: string, amount: number, category: string = 'other', timestamp?: number): boolean {
   try {
-    const raw = window.ReliquumBridge!.recordTransaction(merchant, amount.toFixed(2), category);
+    const raw = timestamp
+      ? window.ReliquumBridge!.recordTransaction(merchant, amount.toFixed(2), category, String(timestamp))
+      : window.ReliquumBridge!.recordTransaction(merchant, amount.toFixed(2), category);
     const res = JSON.parse(raw);
     return res.success === true;
   } catch {
@@ -254,6 +262,23 @@ export function updateTransactionCategory(id: number, category: string): boolean
   }
 }
 
+/* ── Update Transaction (merchant/amount/timestamp) ────────── */
+
+export interface UpdateTxResult {
+  success: boolean;
+  error?: string;
+}
+
+/** Update a transaction's merchant, amount and timestamp (balance adjusted by delta). */
+export function updateTransaction(id: number, merchant: string, amount: number, timestamp: number): UpdateTxResult {
+  try {
+    const raw = window.ReliquumBridge!.updateTransaction(String(id), merchant, amount.toFixed(2), String(timestamp));
+    return JSON.parse(raw);
+  } catch {
+    return { success: false, error: 'Bridge call failed' };
+  }
+}
+
 /* ── Reset All Data ───────────────────────────────────────────── */
 
 /** Reset all data in Android Room DB (transactions + balance). */
@@ -264,6 +289,32 @@ export function resetAllDataFromBridge(): boolean {
     return res.success === true;
   } catch {
     return false;
+  }
+}
+
+/* ── Export CSV (Storage Access Framework picker) ─────────────── */
+
+export interface ExportResult {
+  success: boolean;
+  error?: string;
+  /** 'picker' = user chose a destination, 'unavailable' = bridge missing (caller falls back to download). */
+  mode?: string;
+}
+
+/**
+ * Ask Android to save a CSV via the system file picker (SAF CreateDocument).
+ * Returns {success:false} when the bridge is unavailable so the caller
+ * can fall back to a browser download.
+ */
+export function requestExportCsv(csv: string, fileName: string): ExportResult {
+  try {
+    if (!bridgeAvailable() || !window.ReliquumBridge!.exportCsv) {
+      return { success: false, error: 'unavailable' };
+    }
+    const raw = window.ReliquumBridge!.exportCsv(csv, fileName);
+    return JSON.parse(raw);
+  } catch {
+    return { success: false, error: 'Bridge call failed' };
   }
 }
 

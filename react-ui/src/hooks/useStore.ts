@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef } from 'react';
 import type { Transaction, ViewName, TransactionType, CategoryKey, CurrencyCode, CategoryConfig, UserProfile } from '../types';
-import { EXP_CATS, INC_CATS, RATES } from '../data/mockData';
+import { CATS, EXP_CATS, INC_CATS, RATES } from '../data/mockData';
+import type { ImportRow } from '../utils/export';
 import {
   bridgeAvailable,
   fetchBalance,
@@ -14,6 +15,7 @@ import {
   openNotificationSettings as bridgeOpenSettings,
   deleteTransaction,
   updateTransactionCategory,
+  updateTransaction,
   resetAllDataFromBridge,
 } from './bridge';
 
@@ -132,6 +134,9 @@ export interface StoreState {
   chip: CategoryKey;
   sheetOpen: boolean;
   detailTx: Transaction | null;
+  exportOpen: boolean;
+  resetOpen: boolean;
+  importOpen: boolean;
   theme: 'light' | 'dark';
   notif: boolean;
   newId: number | null;
@@ -166,13 +171,23 @@ export interface StoreActions {
   closeSheet: () => void;
   openDetail: (tx: Transaction) => void;
   closeDetail: () => void;
+  openExport: () => void;
+  closeExport: () => void;
+  openReset: () => void;
+  closeReset: () => void;
+  openImport: () => void;
+  closeImport: () => void;
   setTheme: (t: 'light' | 'dark') => void;
   toggleNotif: () => void;
   removeTx: (id: number) => void;
   reverseTx: (id: number) => void;
+  updateTx: (txId: number, updates: { name: string; iso: string; time: string; amount: number }) => void;
   addTx: () => void;
+  importTxs: (rows: ImportRow[]) => { imported: number; duplicates: number; unknownCats: number };
   toast: (msg: string) => void;
   addCat: (key: string, config: CategoryConfig) => void;
+  updateCat: (key: string, config: CategoryConfig) => void;
+  removeCat: (key: string) => void;
   updateTxCat: (txId: number, cat: CategoryKey) => void;
   setOnboardingName: (name: string) => void;
   setOnboardingCurrency: (c: CurrencyCode) => void;
@@ -205,6 +220,9 @@ export function useStore() {
       chip: 'food',
       sheetOpen: false,
       detailTx: null,
+      exportOpen: false,
+      resetOpen: false,
+      importOpen: false,
       theme: loadTheme(),
       notif: true,
       newId: null,
@@ -226,6 +244,9 @@ export function useStore() {
   // Ref for bridge availability (used in addTx to avoid recreating callback on every keystroke)
   const bridgeRef = useRef(state.bridgeAvailable);
   bridgeRef.current = state.bridgeAvailable;
+  // Snapshot of the tx list for actions that need pre-mutation ids (removeCat)
+  const txRef = useRef(state.tx);
+  txRef.current = state.tx;
   // Ref for currency (used in loadFromBridge to avoid stale closure)
   const currencyRef = useRef(state.currency);
   currencyRef.current = state.currency;
@@ -351,7 +372,9 @@ export function useStore() {
   }, []);
 
   const openSheet = useCallback(() => {
-    setState(s => ({ ...s, sheetOpen: true, amtStr: '0', type: 'expense', chip: 'food' }));
+    // Mutual exclusion: never show the add-entry sheet and the
+    // transaction detail together.
+    setState(s => ({ ...s, sheetOpen: true, detailTx: null, amtStr: '0', type: 'expense', chip: 'food' }));
   }, []);
 
   const closeSheet = useCallback(() => {
@@ -359,11 +382,36 @@ export function useStore() {
   }, []);
 
   const openDetail = useCallback((tx: Transaction) => {
-    setState(s => ({ ...s, detailTx: tx }));
+    // Mutual exclusion: opening a detail always closes the add-entry sheet.
+    setState(s => ({ ...s, detailTx: tx, sheetOpen: false }));
   }, []);
 
   const closeDetail = useCallback(() => {
     setState(s => ({ ...s, detailTx: null }));
+  }, []);
+
+  const openExport = useCallback(() => {
+    setState(s => ({ ...s, exportOpen: true }));
+  }, []);
+
+  const closeExport = useCallback(() => {
+    setState(s => ({ ...s, exportOpen: false }));
+  }, []);
+
+  const openReset = useCallback(() => {
+    setState(s => ({ ...s, resetOpen: true }));
+  }, []);
+
+  const closeReset = useCallback(() => {
+    setState(s => ({ ...s, resetOpen: false }));
+  }, []);
+
+  const openImport = useCallback(() => {
+    setState(s => ({ ...s, importOpen: true }));
+  }, []);
+
+  const closeImport = useCallback(() => {
+    setState(s => ({ ...s, importOpen: false }));
   }, []);
 
   // ── Theme ──────────────────────────────────────────────────
@@ -407,6 +455,36 @@ export function useStore() {
       }
     }
   }, []);
+
+  const updateTx = useCallback((txId: number, updates: { name: string; iso: string; time: string; amount: number }) => {
+    const prev = txRef.current.find(t => t.id === txId);
+    if (!prev) return;
+    const isExpense = prev.amt < 0;
+    // Display-currency amount → internal USD + native (Room) amounts
+    const amtUSD = updates.amount / RATES[currencyRef.current];
+    const nativeAmount = updates.amount * RATES[nativeCurrencyRef.current] / RATES[currencyRef.current];
+    const ts = new Date(updates.iso + 'T' + updates.time).getTime();
+    if (isNaN(ts)) return;
+    // Day label relative to today
+    const today = new Date();
+    const txDate = new Date(updates.iso + 'T00:00');
+    const diffDays = Math.floor((new Date(today.toDateString()).getTime() - txDate.getTime()) / 86400000);
+    const day = diffDays === 0 ? 'Today' : diffDays === 1 ? 'Yesterday' : updates.iso;
+    const signedUSD = isExpense ? -amtUSD : amtUSD;
+    setState(s => ({
+      ...s,
+      tx: s.tx.map(t => t.id === txId
+        ? { ...t, name: updates.name, iso: updates.iso, time: updates.time, day, amt: signedUSD }
+        : t),
+      detailTx: s.detailTx?.id === txId
+        ? { ...s.detailTx, name: updates.name, iso: updates.iso, time: updates.time, day, amt: signedUSD }
+        : s.detailTx,
+    }));
+    if (bridgeRef.current) {
+      updateTransaction(txId, updates.name, nativeAmount, ts);
+      loadFromBridge();
+    }
+  }, [loadFromBridge]);
 
   const addTx = useCallback(() => {
     const rawV = Math.round(parseFloat(state.amtStr) * 100) / 100;
@@ -454,6 +532,57 @@ export function useStore() {
     }
   }, [state.amtStr, state.type, state.chip, state.currency, state.nativeCurrency, state.userProfile, loadFromBridge]);
 
+  // ── CSV import ─────────────────────────────────────────────
+
+  const importTxs = useCallback((rows: ImportRow[]): { imported: number; duplicates: number; unknownCats: number } => {
+    const display = currencyRef.current;
+    const native = nativeCurrencyRef.current;
+    let imported = 0;
+    let duplicates = 0;
+    let unknownCats = 0;
+    const seen = new Set(
+      txRef.current.map(t => `${t.name}|${(Math.abs(t.amt) * RATES[display]).toFixed(2)}|${t.iso}`),
+    );
+    const userCatsNow = loadUserCats();
+    for (const r of rows) {
+      const key = `${r.name}|${Math.abs(r.amount).toFixed(2)}|${r.iso}`;
+      if (seen.has(key)) { duplicates++; continue; }
+      seen.add(key);
+      const catKnown = r.cat in CATS || r.cat in userCatsNow;
+      const cat = catKnown ? r.cat : 'other';
+      if (!catKnown) unknownCats++;
+      const isExpense = r.amount < 0;
+      const nativeAmount = Math.abs(r.amount) * RATES[native] / RATES[display];
+      const ts = new Date(r.iso + 'T12:00').getTime();
+      if (bridgeRef.current) {
+        const ok = isExpense
+          ? recordTransaction(r.name, nativeAmount, cat, ts)
+          : recordIncomeTransaction(r.name, nativeAmount, cat, ts);
+        if (!ok) continue;
+      } else {
+        // Browser dev fallback: local-only entry
+        const v = Math.abs(r.amount) / RATES[display];
+        setState(s => ({
+          ...s,
+          tx: [{
+            id: ts + Math.floor(Math.random() * 1000),
+            name: r.name,
+            cat,
+            amt: isExpense ? -v : v,
+            day: r.iso,
+            time: '12:00',
+            iso: r.iso,
+            note: '',
+            reference: `IMPORT-${ts}-${imported}`,
+          }, ...s.tx],
+        }));
+      }
+      imported++;
+    }
+    if (bridgeRef.current) loadFromBridge();
+    return { imported, duplicates, unknownCats };
+  }, [loadFromBridge]);
+
   // ── Notifications ──────────────────────────────────────────
 
   const toast = useCallback((msg: string) => {
@@ -482,6 +611,31 @@ export function useStore() {
     }));
     if (bridgeRef.current) {
       updateTransactionCategory(txId, cat);
+    }
+  }, []);
+
+  const updateCat = useCallback((key: string, config: CategoryConfig) => {
+    setState(s => {
+      const newUserCats = { ...s.userCats, [key]: config };
+      saveUserCats(newUserCats);
+      return { ...s, userCats: newUserCats };
+    });
+  }, []);
+
+  const removeCat = useCallback((key: string) => {
+    // Snapshot ids using the old category before mutating state.
+    const affectedIds = txRef.current.filter(t => t.cat === key).map(t => t.id);
+    setState(s => ({
+      ...s,
+      tx: s.tx.map(t => t.cat === key ? { ...t, cat: 'other' } : t),
+      detailTx: s.detailTx?.cat === key ? { ...s.detailTx, cat: 'other' } : s.detailTx,
+      userCats: Object.fromEntries(Object.entries(s.userCats).filter(([k]) => k !== key)),
+    }));
+    const current = loadUserCats();
+    delete current[key];
+    saveUserCats(current);
+    if (bridgeRef.current) {
+      affectedIds.forEach(id => updateTransactionCategory(id, 'other'));
     }
   }, []);
 
@@ -562,6 +716,9 @@ export function useStore() {
       chip: 'food',
       sheetOpen: false,
       detailTx: null,
+      exportOpen: false,
+      resetOpen: false,
+      importOpen: false,
       theme: 'light',
       notif: true,
       newId: null,
@@ -594,13 +751,23 @@ export function useStore() {
       closeSheet,
       openDetail,
       closeDetail,
+      openExport,
+      closeExport,
+      openReset,
+      closeReset,
+      openImport,
+      closeImport,
       setTheme,
       toggleNotif,
       removeTx,
       reverseTx,
+      updateTx,
       addTx,
+      importTxs,
       toast,
       addCat,
+      updateCat,
+      removeCat,
       updateTxCat,
       setOnboardingName,
       setOnboardingCurrency,

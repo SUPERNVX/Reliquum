@@ -2,13 +2,17 @@ package com.reliquum.app
 
 import android.annotation.SuppressLint
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.reliquum.app.data.local.AppDatabase
@@ -22,6 +26,51 @@ import com.reliquum.app.webview.ReactBridge
 class MainActivity : ComponentActivity() {
 
     private var webView: WebView? = null
+
+    /** CSV aguardando o retorno do file picker (SAF CreateDocument). */
+    private var pendingExportCsv: String? = null
+
+    private val createDocumentLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri: Uri? ->
+        val csv = pendingExportCsv
+        pendingExportCsv = null
+        if (uri == null) {
+            Log.d("Reliquum", "Export cancelled by user")
+            return@registerForActivityResult
+        }
+        if (csv == null) {
+            Toast.makeText(this, "Export failed: no data", Toast.LENGTH_SHORT).show()
+            return@registerForActivityResult
+        }
+        runCatching {
+            contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(csv.toByteArray(Charsets.UTF_8))
+            } ?: throw IllegalStateException("Cannot open output stream")
+        }.onSuccess {
+            Toast.makeText(this, "Statement saved", Toast.LENGTH_SHORT).show()
+        }.onFailure { e ->
+            Log.e("Reliquum", "Export write error", e)
+            Toast.makeText(this, "Export failed: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Pending <input type="file"> callback from the WebView (CSV import). */
+    private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+
+    private val filePickerLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        val cb = fileChooserCallback
+        fileChooserCallback = null
+        if (cb == null) return@registerForActivityResult
+        if (uri == null) {
+            Log.d("Reliquum", "Import picker cancelled by user")
+            cb.onReceiveValue(null)
+            return@registerForActivityResult
+        }
+        cb.onReceiveValue(arrayOf(uri))
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,7 +106,8 @@ class MainActivity : ComponentActivity() {
             balanceRepo = balanceRepo,
             transactionRepository = transactionRepo,
             serviceController = serviceController,
-            bridgeCache = bridgeCache
+            bridgeCache = bridgeCache,
+            onExportCsv = { csv, fileName -> requestExport(csv, fileName) }
         )
 
         // Load self-contained HTML from assets (all CSS/JS/fonts inlined)
@@ -78,6 +128,29 @@ class MainActivity : ComponentActivity() {
                 override fun onConsoleMessage(msg: android.webkit.ConsoleMessage?): Boolean {
                     Log.d("Reliquum-JS", "${msg?.messageLevel()}: ${msg?.message()} [${msg?.sourceId()}:${msg?.lineNumber()}]")
                     return true
+                }
+
+                /**
+                 * Enables <input type="file"> inside the WebView (CSV import).
+                 * Opens the system picker; the chosen file is handed back
+                 * to the WebView, which reads it via FileReader.
+                 */
+                override fun onShowFileChooser(
+                    view: WebView?,
+                    filePathCallback: ValueCallback<Array<Uri>>,
+                    fileChooserParams: FileChooserParams
+                ): Boolean {
+                    fileChooserCallback?.onReceiveValue(null)
+                    fileChooserCallback = filePathCallback
+                    return try {
+                        filePickerLauncher.launch("*/*")
+                        true
+                    } catch (e: Exception) {
+                        Log.e("Reliquum", "Import picker error", e)
+                        fileChooserCallback = null
+                        filePathCallback.onReceiveValue(null)
+                        false
+                    }
                 }
             }
             addJavascriptInterface(reactBridge, ReactBridge.NAME)
@@ -119,5 +192,23 @@ class MainActivity : ComponentActivity() {
         webView?.destroy()
         webView = null
         super.onDestroy()
+    }
+
+    /**
+     * Opens the system file picker (SAF) so the user chooses where
+     * to save the exported CSV. Called from the JS bridge thread,
+     * so the launcher call is posted to the main thread.
+     */
+    private fun requestExport(csv: String, fileName: String) {
+        pendingExportCsv = csv
+        runOnUiThread {
+            runCatching {
+                createDocumentLauncher.launch(fileName)
+            }.onFailure { e ->
+                Log.e("Reliquum", "Export picker error", e)
+                pendingExportCsv = null
+                Toast.makeText(this, "Export failed: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 }

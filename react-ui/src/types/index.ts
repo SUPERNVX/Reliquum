@@ -23,6 +23,8 @@ export interface CategoryConfig {
   cssVar: string;
   icon: string;
   color: string;
+  /** expense | income for user-created categories; builtin cats are classified by EXP_CATS/INC_CATS. */
+  kind?: 'expense' | 'income';
 }
 
 export interface UserProfile {

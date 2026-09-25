@@ -41,6 +41,13 @@ class TransactionRepository(
     }
 
     /**
+     * Atualiza nome, valor e timestamp de uma transação.
+     */
+    suspend fun updateFields(id: Long, merchant: String, amount: Double, timestamp: Long) {
+        transactionDao.updateFields(id, merchant, amount, timestamp)
+    }
+
+    /**
      * Retorna uma transação pelo seu ID.
      */
     suspend fun getById(id: Long): Transaction? {
