@@ -9,9 +9,10 @@
 | React | 19.2 | UI framework |
 | TypeScript | 6.0 | Type safety |
 | Vite | 8.1 | Build tool + dev server |
-| Tailwind CSS | 4.3 | Utility CSS (via `@tailwindcss/vite` plugin) |
+| Tailwind CSS | 4.3 | Utility CSS (via `@tailwindcss/vite`) — currently contributes only preflight/reset |
+| lucide-react | 1.48 | Category icon set (30 tree-shaken icons) |
 
-**Zero runtime dependencies** beyond React. No router, no state library, no animation library, no icon library.
+No router, no state library, no animation library. UI icons come from an inline SVG sprite (27 symbols); category icons come from the sprite (built-ins) or `lucide-react` (user-created).
 
 ---
 
@@ -19,42 +20,52 @@
 
 ```
 src/
-  main.tsx                          Entry point (StrictMode + createRoot)
-  App.tsx                           Root component: onboarding gate + view router
-  index.css                         All styles (400+ lines, dual-theme, keyframes)
+  main.tsx                          Entry point (createRoot)
+  App.tsx                           Root: onboarding gate + view router + bridge wiring
+  index.css                         All styles (dual-theme tokens, keyframes)
   types/
     index.ts                        TypeScript interfaces and type aliases
   hooks/
-    useStore.ts                     Central state management (useState + useCallback)
+    useStore.ts                     Central state management (useState + useCallback + refs)
+    bridge.ts                       Typed wrappers over window.ReliquumBridge (Android)
+    useLongPress.ts                 Long-press gesture hook (edit custom category chips)
+    useReveal.ts                    Double-rAF reveal trigger for CSS transitions
   data/
-    mockData.ts                     Seed data, categories, rates, constants
+    constants.ts                    Categories, currency rates, color palette (was mockData.ts)
   utils/
     formatters.ts                   Currency formatting + financial calculations
+    export.ts                       CSV export/import + date-range helpers
   pages/
     HomeView.tsx                    Dashboard: balance, charts, recent transactions
     InsightsView.tsx                Analytics: donut chart, budget bars, monthly chart
-    ActivityView.tsx                Searchable/filterable transaction list
-    ProfileView.tsx                 Settings, export, sign out
-    OnboardingView.tsx              3-step first-run wizard
+    ActivityView.tsx                Searchable/filterable transaction list, grouped by date
+    ProfileView.tsx                 Settings, exchange rates, export/import, reset
+    OnboardingView.tsx              4-step first-run wizard (name, currency, permission, done)
   components/
     layout/
-      StatusBar.tsx                 Faux iOS status bar (clock, icons)
+      StatusBar.tsx                 Reserved status-bar strip (visual stub)
       AppBar.tsx                    Top header: greeting + name + bell + avatar
       TabBar.tsx                    Bottom nav: 4 tabs + FAB
     ui/
-      Icon.tsx                      SVG sprite icon wrapper
+      Icon.tsx                      SVG sprite <use> wrapper
+      CatIcon.tsx                   Category icon renderer (sprite names + Lucide components)
       BarChart.tsx                  Single-series vertical bar chart
       MonthlyChart.tsx              Dual-series grouped bar chart
-      DonutChart.tsx                SVG donut with legend
+      DonutChart.tsx                SVG donut + animated legend
       BudgetBar.tsx                 Horizontal budget progress bar
-      BottomSheet.tsx               New transaction entry (keypad + chips)
-      TransactionDetail.tsx         Transaction detail overlay (drag-to-close)
+      BottomSheet.tsx               New transaction entry (keypad + chips, drag-to-close)
+      TransactionDetail.tsx         Transaction detail sheet (edit, recategorize, delete)
       TransactionItem.tsx           Transaction row (HomeView)
       TransactionRow.tsx            Transaction row (ActivityView)
       SegmentedControl.tsx          Pill-style toggle control
+      CategoryEditor.tsx            Create/edit category modal (name + color + icon)
+      Modal.tsx                     Centered dialog shell (scrim + confirm-card)
+      ExportModal.tsx               CSV export dialog (period picker + preview)
+      ImportModal.tsx               CSV import dialog (file picker + summary)
+      PermissionBanner.tsx          Notification-access nudge banner
       Toast.tsx                     Toast notification
     icons/
-      SVGSprite.tsx                 30 inline SVG symbol definitions
+      SVGSprite.tsx                 27 inline SVG symbol definitions
 ```
 
 ---
@@ -67,25 +78,27 @@ App
 ├── glow-a, glow-b (ambient background effects)
 └── .stage > .phone > .screen
     ├── .island (iPhone dynamic island, decorative)
-    ├── StatusBar (clock, signal, wifi, battery)
-    ├── [if no userProfile] OnboardingView (3-step wizard)
+    ├── StatusBar (empty reserved strip)
+    ├── [if no userProfile] OnboardingView (4-step wizard)
     ├── [if userProfile exists]:
     │   ├── AppBar (greeting + name + bell + avatar)
-    │   ├── <main>.views
+    │   ├── PermissionBanner (until notification access is granted)
+    │   ├── <main>.views (all four views always mounted; .is-active toggles one)
     │   │   ├── HomeView
     │   │   │   ├── BarChart (weekly/monthly spending)
     │   │   │   └── TransactionItem × N (recent transactions)
     │   │   ├── InsightsView
     │   │   │   ├── DonutChart (expense breakdown)
-    │   │   │   ├── BudgetBar × 6 (spending vs budget)
+    │   │   │   ├── BudgetBar × N (spending vs budget)
     │   │   │   └── MonthlyChart (income vs expenses)
     │   │   ├── ActivityView
-    │   │   │   └── TransactionRow × N (searchable list)
+    │   │   │   └── TransactionRow × N (searchable, grouped by date)
     │   │   └── ProfileView
-    │   │       └── SegmentedControl (currency picker)
+    │   │       └── SegmentedControl (currency picker + exchange-rate editor)
     │   ├── TabBar (4 tabs + FAB)
     │   ├── BottomSheet (new transaction entry)
-    │   ├── TransactionDetail (transaction detail overlay)
+    │   ├── TransactionDetail (transaction detail sheet)
+    │   ├── ExportModal / ImportModal / Modal (reset confirm)
     │   └── Toast
     └── [end]
 ```
@@ -94,15 +107,15 @@ App
 
 ## State Management
 
-All state lives in a single `useStore()` hook using React's `useState` + `useCallback`. No external libraries.
+All state lives in a single `useStore()` hook using React's `useState` + `useCallback`. No external libraries. The returned `actions` object is memoized and every callback is referentially stable (draft fields are read via refs), so effects subscribing to `actions` don't re-run on every render.
 
-### State Shape (~16 fields)
+### State Shape (28 fields)
 
 | Field | Type | Default | Persisted |
 |---|---|---|---|
-| `tx` | `Transaction[]` | `[]` (empty) | No (in-memory) |
+| `tx` | `Transaction[]` | `[]` | No (Android Room DB via bridge) |
 | `view` | `ViewName` | `'home'` | No |
-| `currency` | `CurrencyCode` | from onboarding | No (set by profile) |
+| `currency` | `CurrencyCode` | stored display currency, else profile | **Yes** |
 | `privacy` | `boolean` | `false` | No |
 | `chartMode` | `'week' \| 'month'` | `'week'` | No |
 | `selIdx` | `number` | `1` | No |
@@ -112,42 +125,31 @@ All state lives in a single `useStore()` hook using React's `useState` + `useCal
 | `chip` | `CategoryKey` | `'food'` | No |
 | `sheetOpen` | `boolean` | `false` | No |
 | `detailTx` | `Transaction \| null` | `null` | No |
-| `theme` | `'light' \| 'dark'` | `'dark'` | **Yes** |
+| `exportOpen` / `importOpen` / `resetOpen` | `boolean` | `false` | No |
+| `theme` | `'light' \| 'dark'` | `'light'` | **Yes** |
 | `notif` | `boolean` | `true` | No |
+| `newId` | `number \| null` | `null` | No |
 | `toastMsg` | `string` | `''` | No |
 | `userCats` | `Record<string, CategoryConfig>` | `{}` | **Yes** |
 | `userProfile` | `UserProfile \| null` | from localStorage | **Yes** |
-| `onboardingName` | `string` | `''` | No |
-| `onboardingCurrency` | `CurrencyCode` | `'BRL'` | No |
-| `bridgeAvailable` | `boolean` | `false` | No |
-| `realBalance` | `number \| null` | `null` | No |
-| `notifGranted` | `boolean` | `false` | No |
+| `onboardingName` / `onboardingCurrency` | `string` / `CurrencyCode` | `''` / `'BRL'` | No |
+| `bridgeAvailable` | `boolean` | detected at startup | No |
+| `realBalance` | `number \| null` | `null` | No (Room DB) |
+| `monitoring` | `boolean` | from bridge | No |
+| `notificationGranted` | `boolean` | from bridge | No |
+| `nativeCurrency` | `CurrencyCode` | stored, else profile currency | **Yes** |
 
-### Actions (~16 total)
+### Actions (38)
 
-| Action | Purpose |
-|---|---|
-| `setView(v)` | Switch active tab |
-| `setCurrency(c)` | Change display currency |
-| `togglePrivacy` | Hide/show amounts |
-| `setChartMode(m)` | Toggle week/month chart |
-| `setSelIdx(i)` | Select bar in chart |
-| `toggleExpanded` | Expand/collapse transaction list |
-| `setType(t)` | Switch expense/income in sheet |
-| `setAmtStr(s)` | Update amount input |
-| `setChip(c)` | Select category in sheet |
-| `openSheet` / `closeSheet` | Toggle bottom sheet |
-| `openDetail(tx)` / `closeDetail` | Toggle transaction detail |
-| `setTheme(t)` | Switch light/dark + persist |
-| `toggleNotif` | Toggle notifications |
-| `removeTx(id)` | Delete transaction |
-| `addTx` | Create new transaction |
-| `toast(msg)` | Show toast (auto-dismiss 2.2s) |
-| `addCat(key, config)` | Create custom category + persist |
-| `updateTxCat(txId, cat)` | Change transaction's category |
-| `setOnboardingName(name)` | Update onboarding name |
-| `setOnboardingCurrency(c)` | Update onboarding currency |
-| `completeOnboarding` | Save profile + set currency |
+Navigation/UI: `setView`, `setCurrency`, `togglePrivacy`, `setChartMode`, `setSelIdx`, `toggleExpanded`, `setType`, `setAmtStr`, `setChip`, `openSheet`/`closeSheet`, `openDetail`/`closeDetail`, `openExport`/`closeExport`, `openImport`/`closeImport`, `openReset`/`closeReset`, `setTheme`, `toggleNotif`, `toast`.
+
+Transactions: `addTx`, `removeTx` (also used by the detail sheet's confirmed "Revert"), `updateTx`, `updateTxCat`, `importTxs`.
+
+Categories: `addCat`, `updateCat`, `removeCat`.
+
+Onboarding: `setOnboardingName`, `setOnboardingCurrency`, `completeOnboarding`.
+
+Android bridge: `loadFromBridge`, `toggleMonitoring`, `openNotificationSettings`, `refreshNotificationPermission`, `resetAllData`.
 
 ---
 
@@ -155,28 +157,39 @@ All state lives in a single `useStore()` hook using React's `useState` + `useCal
 
 ### localStorage Persistence
 
-| Key | Content | Read by | Written by |
-|---|---|---|---|
-| `reliquum-theme` | `'light'` or `'dark'` | `loadTheme()` in useStore + inline `<script>` in index.html | `setTheme()` |
-| `reliquum-user-cats` | JSON `Record<string, CategoryConfig>` | `loadUserCats()` in useStore | `addCat()` |
-| `reliquum-user-profile` | JSON `UserProfile` `{ name, currency }` | `loadUserProfile()` in useStore | `completeOnboarding()` |
+| Key | Content | Written by |
+|---|---|---|
+| `reliquum-theme` | `'light'` / `'dark'` | `setTheme()` + inline `<script>` in index.html (flash-free load) |
+| `reliquum-user-cats` | Custom categories | `addCat` / `updateCat` / `removeCat` |
+| `reliquum-user-profile` | `{ name, currency }` | `completeOnboarding()` |
+| `reliquum-display-currency` | Display currency | `setCurrency()` |
+| `reliquum-native-currency` | Immutable native currency (Samsung Pay) | onboarding + migration in `loadFromBridge` |
+| `reliquum-rates` | `{ USD, EUR, BRL }` exchange rates | `saveRates()` |
+| `reliquum-install-time` | Android `firstInstallTime` (reinstall detection) | `loadFromBridge()` |
+
+`resetAllData` clears every key above.
 
 ### Data Flow
 
 ```
-User Action → Action Handler → setState() → React Re-render → Component Update
-                                      ↓
-                              localStorage.setItem() (if applicable)
+User Action → Action Handler → setState() → React re-render → Component update
+                    ↓
+         bridge call (Room DB) + localStorage.setItem() (if applicable)
 ```
+
+### Android Bridge
+
+`window.ReliquumBridge` is injected by the WebView (`addJavascriptInterface`). `src/hooks/bridge.ts` wraps its synchronous JSON methods with typed, exception-safe wrappers (`fetchBalance`, `fetchTransactions`, `recordTransaction`, `recordIncomeTransaction`, `deleteTransaction`, `updateTransaction(Category)`, `resetAllDataFromBridge`, `requestExportCsv`, …). Every wrapper falls back gracefully when the bridge is missing (browser dev mode).
+
+Real transactions are merged with local state by `mergeTx` (dedupe by id and `reference`). Android pushes new payments by calling `window.__reliquumOnNewTransaction()` (registered in `App.tsx`), and the app polls notification permission every 5s until granted. `firstInstallTime` is compared against `reliquum-install-time` to wipe stale local data after a reinstall.
 
 ### Onboarding Flow
 
 1. App loads → `loadUserProfile()` checks localStorage
 2. If `null` → renders `OnboardingView` (blocks main UI)
-3. Step 0: User enters name → `setOnboardingName()`
-4. Step 1: User picks currency (BRL/USD/EUR) → `setOnboardingCurrency()`
-5. Step 2: Summary → `completeOnboarding()` saves to localStorage + sets `userProfile`
-6. Main UI renders with user's name and currency
+3. Step 0: name → step 1: currency (BRL/USD/EUR) → step 2: notification access (auto-skipped without bridge) → step 3: summary
+4. `completeOnboarding()` saves profile + native currency, then `loadFromBridge()` initialises the Android backend
+5. Main UI renders with the user's name and currency
 
 ---
 
@@ -184,19 +197,17 @@ User Action → Action Handler → setState() → React Re-render → Component 
 
 All amounts are stored internally in **USD**. Conversion happens at display time.
 
-### Supported Currencies
-
 | Code | Symbol | Rate (to USD) |
 |---|---|---|
 | `USD` | `$` | 1 |
-| `EUR` | `€` | 0.92 |
-| `BRL` | `R$` | 4.97 |
-
-### Formatting
+| `EUR` | `€` | 0.92 (editable) |
+| `BRL` | `R$` | 4.97 (editable) |
 
 - `fmt(usd, currency, privacy)` → `$1,234.56` or `$•••••`
 - `fmt0(usd, currency, privacy)` → `$1,234` (no decimals)
-- Conversion: `usd * RATES[currency]`
+- Conversion: `usd * RATES[currency]`; rates are editable in ProfileView and persisted to `reliquum-rates` (a page reload applies them — `RATES` is a module constant)
+
+`nativeCurrency` (immutable after onboarding) is the currency Android stores amounts in; `currency` is the display currency and can be switched at any time.
 
 ---
 
@@ -204,207 +215,92 @@ All amounts are stored internally in **USD**. Conversion happens at display time
 
 ### Built-in Categories (10)
 
-**Expense (6):**
+**Expense (6):** `food`, `transport`, `shopping`, `bills`, `fun`, `health`
+**Income (4):** `salary`, `freelance`, `refund`, `other`
 
-| Key | Label | Color | Icon |
-|---|---|---|---|
-| `food` | Food & drink | `#FF7A4D` | `i-food` |
-| `transport` | Transport | `#7FB5AB` | `i-transport` |
-| `shopping` | Shopping | `#DDB060` | `i-shopping` |
-| `bills` | Bills & rent | `#A79D86` | `i-bills` |
-| `fun` | Entertainment | `#C08AA6` | `i-fun` |
-| `health` | Health | `#8CC09A` | `i-health` |
-
-**Income (4):**
-
-| Key | Label | Color | Icon |
-|---|---|---|---|
-| `salary` | Salary | `#7CC29B` | `i-salary` |
-| `freelance` | Freelance | `#C9A26B` | `i-freelance` |
-| `refund` | Refund | `#8CC09A` | `i-refund` |
-| `other` | Other | `#A79D86` | `i-coin` |
+Each has `label`, `icon`, `color` (hex) and `cssVar` (`var(--c-*)`, theme-aware) in `data/constants.ts`. Note: `color` holds the dark-mode hex, while `cssVar` resolves per theme — components currently mix both (see `CatIcon` users). User-created categories store only `color` + a Lucide icon name + `kind: 'expense' | 'income'`.
 
 ### User-Created Categories
 
-- Stored in `tally-user-cats` localStorage key
-- Created via TransactionDetail → "New" button
-- Choose name + pick from 12-color palette
-- Merged with built-in categories at runtime
+- Persisted in `reliquum-user-cats`
+- Created/edited via `CategoryEditor` (name + 12-swatch palette + 30-icon grid), opened from the detail sheet ("New" chip or long-press on a custom chip)
+- Merged with built-ins at runtime (`{ ...CATS, ...userCats }`)
 
 ---
 
 ## Navigation
 
-**No router.** View switching is purely state-driven:
-
-```
-state.view: 'home' | 'insights' | 'activity' | 'profile'
-```
-
-In `App.tsx`, all 4 views are rendered simultaneously as `<section>` elements. The active one gets CSS class `is-active`:
+**No router.** View switching is purely state-driven (`state.view`). In `App.tsx` all 4 views are rendered simultaneously as `<section>` elements; the active one gets `is-active`:
 
 ```css
 .view { opacity: 0; transform: translateY(16px); pointer-events: none; }
 .view.is-active { opacity: 1; transform: none; pointer-events: auto; }
 ```
 
-Tab changes trigger `setView()` which also resets `selIdx` and sets `replayAnims` for animation re-triggering.
+Tab changes call `setView()`, which also resets `selIdx`. Entrance-animation replays are currently done by remounting via `key` (`MonthlyChart` on entering Insights, `ActivityView`'s list on filter change) — this is scheduled for rework in the animations round.
 
 ---
 
 ## Theming
 
-Dual-theme system using CSS custom properties:
-
-```html
-<html data-theme="dark">  <!-- or "light" -->
-```
-
-### CSS Variable System
-
-```css
-:root {
-  --bg: #F5F0E8;          /* page background */
-  --surface: #EDE8DD;     /* card background */
-  --ink: #1B1712;          /* primary text */
-  --accent: #DC322F;       /* red accent */
-  --green: #9ED8B4;        /* income green */
-  --muted: rgba(27,23,18,.45);  /* secondary text */
-  /* ... */
-}
-
-[data-theme="dark"] {
-  --bg: #0C0A06;
-  --surface: #1A1710;
-  --ink: #F4F0E1;
-  /* ... */
-}
-```
-
-Theme is persisted to localStorage and applied before paint via inline `<script>` in `index.html` to prevent flash.
+Dual-theme via CSS custom properties on `<html data-theme="dark|light">`. All tokens (`--bg`, `--surface`, `--ink`, `--accent`, `--c-*`, easings, shadows…) are defined at the top of `src/index.css`. The theme is persisted and applied before paint by the inline `<script>` in `index.html`.
 
 ---
 
 ## Animations
 
-All animations are **CSS-only** (no framer-motion). Key patterns:
+All animations are **CSS-only** (keyframes + transitions with the `--ease`/`--spring`/`--sheet` curves). Two patterns:
 
-### Keyframes
+1. **Staggered entrance** — `.anim` + `--d` custom property (`riseIn` keyframe).
+2. **Mount reveal for transitions** (donut strokes, legend bars, budget bars) — `useReveal()` returns a flag that flips `false → true` after a double `requestAnimationFrame`, guaranteeing one painted frame at the zero state so CSS transitions animate. It replaces the imperative `setAttribute`/`style.width` + double-rAF code that used to live inside the chart components.
 
-| Name | Effect | Usage |
-|---|---|---|
-| `growY` | `scaleY(0) → scaleY(1)` | Bar chart columns |
-| `riseIn` | `opacity:0; translateY(18px) → opacity:1; none` | Staggered card/row entry |
-| `pop` | Scale bounce | Checkmark, FAB |
-| `slide-up` | Bottom sheet entry | Transaction detail sections |
-
-### Stagger Pattern
-
-```css
-.anim {
-  animation: riseIn .6s var(--ease) both;
-  animation-delay: calc(var(--d, 0) * 70ms);
-}
-```
-
-Components set `--d` via inline style for cascading delays.
-
-### Chart Animation
-
-Charts use a double-`requestAnimationFrame` pattern:
-
-1. First frame: set metric to 0 (e.g., `stroke-dasharray: 0 C`)
-2. Second frame: set actual value
-3. CSS `transition` animates between the two states
+`prefers-reduced-motion: reduce` disables all animation/transition durations.
 
 ---
 
 ## SVG Icon System
 
-30 icons defined once in `SVGSprite.tsx` as `<symbol>` elements inside a hidden `<svg>`:
+Two sources:
 
-```tsx
-<svg style={{ display: 'none' }}>
-  <symbol id="i-food" viewBox="0 0 24 24">...</symbol>
-  <symbol id="i-transport" viewBox="0 0 24 24">...</symbol>
-  <!-- ... -->
-</svg>
-```
+1. **SVG sprite** (`SVGSprite.tsx`): 27 `<symbol>` definitions (`i-home`, `i-food`, `i-search`, …) rendered via `Icon` (`<use href="#id">`).
+2. **lucide-react**: 30 category icons chosen in `CategoryEditor` (`CATEGORY_ICONS`, stored by component name, e.g. `Car`).
 
-Referenced via `Icon` component or inline `<use href="#id">`:
-
-```tsx
-<Icon name="i-food" size={20} />
-// or
-<svg className="ic"><use href="#i-food" /></svg>
-```
+`CatIcon` dispatches: names starting with `i-` render from the sprite, anything else renders the Lucide component (fallback `Coins`).
 
 ---
 
 ## Transaction Flow
 
-### Adding a Transaction
+### Adding
+1. FAB → `openSheet()` → keypad + category chips
+2. `addTx()` creates a `Transaction` (`id: Date.now()`, `reference: 'TXN-{ts}'`, signed `amt` in USD), optimistically prepends it
+3. With the bridge available, the row is recorded in Room DB (`recordTransaction` / `recordIncomeTransaction`), the optimistic entry is dropped and `loadFromBridge()` reloads the real data
 
-1. User taps FAB → `openSheet()` → `sheetOpen: true`
-2. BottomSheet renders with keypad + category chips
-3. User enters amount, selects category, toggles expense/income
-4. User taps "Confirm" → `addTx()`
-5. `addTx()` creates `Transaction` with:
-   - `id: Date.now()`
-   - `amt: ±value` (positive = income, negative = expense)
-   - `day: 'Today'`
-   - `iso: '2026-07-21'` (hardcoded for demo)
-   - `reference: 'TXN-{timestamp}'`
-6. Sheet closes, transaction appears in HomeView + ActivityView
-
-### Editing a Transaction
-
-1. User taps transaction → `openDetail(tx)` → `detailTx: tx`
-2. TransactionDetail overlay appears (drag-to-close enabled)
-3. User can:
-   - Change category (tap different category chip)
-   - Create new category (tap "New" → name + color picker)
-   - Delete transaction (tap "Delete" → `removeTx(id)`)
+### Editing / Deleting
+Tapping a row opens `TransactionDetail` (drag-to-close): edit name/date/time/amount (`updateTx`), change category (`updateTxCat`), manage categories (`addCat`/`updateCat`/`removeCat`), or delete (`removeTx`; the "Revert" button is a two-tap-confirmed hard delete).
 
 ---
 
 ## Insights / Reporting
 
-### DonutChart (Expense Breakdown)
+- **DonutChart** — expenses aggregated by category, animated `stroke-dasharray` segments, center total, legend with animated share bars
+- **BudgetBar** — one per expense category; `budget` is currently `0` (no limits configured — the section may be removed)
+- **MonthlyChart** — last 6 months of income vs expenses, tap to select a month
 
-- Aggregates all expense transactions by category
-- SVG donut with animated segments (stroke-dasharray transitions)
-- Center shows total spent
-- Legend shows per-category breakdown with mini progress bars
+---
 
-### BudgetBar (Monthly Envelopes)
+## CSV Export / Import
 
-- 6 expense categories with budget limits
-- Progress bar shows spent vs budget
-- Turns red when over budget (>100%)
-- Animated width transition on mount
+`utils/export.ts` handles both directions:
 
-### MonthlyChart (Income vs Expenses)
-
-- Grouped bar chart: 6 months of income + expenses
-- Side-by-side bars per month (green = income, red = expenses)
-- Click to select month → tooltip shows both values
-- Shared Y-axis scaling across both series
+- **Export**: period ranges (day/week/month/year/all, ISO week aware) → `toCsv()` (RFC4180 quoting). On Android the CSV goes through the SAF file picker (`bridge.requestExportCsv`); in the browser it falls back to a blob download.
+- **Import**: `parseCsv()` validates rows (Date, Name, Category, Amount, Note), skips malformed lines, dedupes against existing transactions by `name|amount|iso`, and maps unknown categories to `other`.
 
 ---
 
 ## External Resources
 
-### Fonts (via jsDelivr CDN)
-
-- **Inter** — Body text (weights: 400, 500, 600, 700)
-- **Fraunces** — Display/headings (weights: 500, 600, italic)
-
-### Data Sources
-
-- **Android Bridge** — Real balance + transactions from Room DB
-- **localStorage** — User profile, theme, custom categories
-- **No external API calls** — all data is local
+**None.** Fonts are self-hosted in `public/fonts/` (Inter 400/500/600/700, Fraunces 500/600 + italics) and loaded via `fonts/fonts.css`. All data is local (localStorage + Android Room DB).
 
 ---
 
@@ -414,26 +310,22 @@ Referenced via `Icon` component or inline `<use href="#id">`:
 |---|---|
 | `npm run dev` | Start Vite dev server |
 | `npm run build` | TypeScript check + Vite production build |
-| `npm run lint` | Run oxlint linter |
+| `npm run lint` | Run oxlint |
 | `npm run preview` | Preview production build |
+| `npm run deploy` | Build + copy `dist/` into the Android WebView assets |
 
 ---
 
 ## File Summary
 
-| File | Lines | Purpose |
+| File | ~Lines | Purpose |
 |---|---|---|
-| `index.css` | 400+ | All styles, themes, animations |
-| `useStore.ts` | ~300 | Central state + ~16 actions |
-| `mockData.ts` | ~30 | Categories, rates, constants (no mock transactions) |
-| `SVGSprite.tsx` | 180+ | 27 icon definitions |
-| `TransactionDetail.tsx` | 228 | Detail overlay + category picker |
-| `BottomSheet.tsx` | 200+ | Transaction entry keypad |
-| `DonutChart.tsx` | 150+ | SVG donut + legend |
-| `App.tsx` | ~145 | Root with onboarding gate + bridge init |
-| `HomeView.tsx` | ~130 | Dashboard |
-| `InsightsView.tsx` | ~90 | Analytics |
-| `ActivityView.tsx` | ~100 | Transaction list |
-| `ProfileView.tsx` | ~95 | Settings |
-| `OnboardingView.tsx` | ~95 | 3-step wizard |
-| All other components | 50-100 each | Specialized UI pieces |
+| `index.css` | 430 | All styles, themes, animations |
+| `useStore.ts` | 620 | Central state + 38 actions |
+| `bridge.ts` | 290 | Android bridge wrappers |
+| `export.ts` | 210 | CSV export/import + date ranges |
+| `TransactionDetail.tsx` | 330 | Detail sheet + category picker + editing |
+| `constants.ts` | 65 | Categories, rates, palette |
+| `SVGSprite.tsx` | 35 | 27 icon symbols |
+| `formatters.ts` | 180 | Currency + financial math |
+| Other components | 40–160 each | Specialized UI pieces |

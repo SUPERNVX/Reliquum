@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import type { StoreState, StoreActions } from '../hooks/useStore';
 import { TransactionRow } from '../components/ui/TransactionRow';
+import { Icon } from '../components/ui/Icon';
 
 interface ActivityViewProps {
   state: StoreState;
@@ -49,12 +50,20 @@ export function ActivityView({ state, actions }: ActivityViewProps) {
     return Array.from(groups.entries());
   }, [filtered]);
 
-  let rowIdx = 0;
+  // Continuous stagger index across date groups (rows animate per index)
+  const groupsWithOffset = useMemo(() => {
+    let n = 0;
+    return grouped.map(([label, txs]) => {
+      const start = n;
+      n += txs.length;
+      return { label, txs, start };
+    });
+  }, [grouped]);
 
   return (
     <div className="scroll">
       <div className="search-bar anim" style={{ '--d': 0 } as React.CSSProperties}>
-        <svg className="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+        <Icon name="i-search" className="search-icon" size={16} />
         <input
           type="text"
           placeholder="Search transactions"
@@ -76,13 +85,12 @@ export function ActivityView({ state, actions }: ActivityViewProps) {
       </div>
 
       <div className="tx-groups anim" key={filter} style={{ '--d': 2 } as React.CSSProperties}>
-        {grouped.map(([label, txs]) => (
+        {groupsWithOffset.map(({ label, txs, start }) => (
           <div key={label} className="tx-group">
             <p className="tx-group-label">{label}</p>
-            {txs.map(t => {
-              const i = rowIdx++;
-              return <TransactionRow key={t.id} transaction={t} index={i} currency={state.currency} userCats={state.userCats} onOpenDetail={actions.openDetail} />;
-            })}
+            {txs.map((t, i) => (
+              <TransactionRow key={t.id} transaction={t} index={start + i} currency={state.currency} userCats={state.userCats} onOpenDetail={actions.openDetail} />
+            ))}
           </div>
         ))}
         {grouped.length === 0 && (

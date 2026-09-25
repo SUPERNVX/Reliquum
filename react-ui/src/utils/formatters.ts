@@ -1,5 +1,5 @@
 import type { Transaction, CurrencyCode } from '../types';
-import { RATES, SYM, CURRENCY_LOCALE } from '../data/mockData';
+import { RATES, SYM, CURRENCY_LOCALE } from '../data/constants';
 
 /* ── Helpers ────────────────────────────────────────────────── */
 

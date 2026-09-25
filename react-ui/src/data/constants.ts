@@ -45,6 +45,10 @@ export function saveRates(rates: Record<CurrencyCode, number>) {
   localStorage.setItem(RATES_KEY, JSON.stringify(rates));
 }
 
+export function clearRates() {
+  localStorage.removeItem(RATES_KEY);
+}
+
 export const SYM: Record<CurrencyCode, string> = { USD: '$', EUR: '€', BRL: 'R$' };
 export const CURRENCY_LOCALE: Record<CurrencyCode, string> = { USD: 'en-US', EUR: 'de-DE', BRL: 'pt-BR' };
 

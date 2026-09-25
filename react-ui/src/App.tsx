@@ -11,8 +11,8 @@ import { ProfileView } from './pages/ProfileView';
 import { OnboardingView } from './pages/OnboardingView';
 import { BottomSheet } from './components/ui/BottomSheet';
 import { TransactionDetail } from './components/ui/TransactionDetail';
-import { ExportSheet } from './components/ui/ExportSheet';
-import { ImportSheet } from './components/ui/ImportSheet';
+import { ExportModal } from './components/ui/ExportModal';
+import { ImportModal } from './components/ui/ImportModal';
 import { Modal } from './components/ui/Modal';
 import { Toast } from './components/ui/Toast';
 import { PermissionBanner } from './components/ui/PermissionBanner';
@@ -47,11 +47,11 @@ export default function App() {
   // PaymentNotificationListener saves a new transaction to Room DB.
   useEffect(() => {
     if (!state.bridgeAvailable) return;
-    (window as any).__reliquumOnNewTransaction = () => {
+    window.__reliquumOnNewTransaction = () => {
       actions.loadFromBridge();
     };
     return () => {
-      delete (window as any).__reliquumOnNewTransaction;
+      delete window.__reliquumOnNewTransaction;
     };
   }, [state.bridgeAvailable, actions]);
 
@@ -149,15 +149,16 @@ export default function App() {
               currency={state.currency}
               onClose={actions.closeDetail}
               onRemove={actions.removeTx}
-              onReverse={actions.reverseTx}
+              // "Revert" is a confirmed hard delete (product decision) — same as onRemove
+              onReverse={actions.removeTx}
               onUpdateTxCat={actions.updateTxCat}
               onAddCat={actions.addCat}
               onUpdateCat={actions.updateCat}
               onRemoveCat={actions.removeCat}
               onUpdateTx={actions.updateTx}
             />
-            <ExportSheet state={state} actions={actions} />
-            <ImportSheet state={state} actions={actions} />
+            <ExportModal state={state} actions={actions} />
+            <ImportModal state={state} actions={actions} />
             <Modal
               open={state.resetOpen}
               onClose={actions.closeReset}

@@ -1,5 +1,5 @@
 ---
-name: Tally
+name: Reliquum
 colors:
   light:
     bg: '#F2EDE3'
@@ -99,7 +99,7 @@ easing:
 
 ## Brand & Style
 
-Tally is **"a quiet ledger for loud lives"** — a warm, organic, understated expense tracker. The visual identity blends **Wabi-Sabi** (beauty in imperfection, natural warmth) with **Modern Editorial** precision. It evokes the feel of a beautifully typeset paper ledger rather than a cold financial app.
+Reliquum is **"a quiet ledger for loud lives"** — a warm, organic, understated expense tracker. The visual identity blends **Wabi-Sabi** (beauty in imperfection, natural warmth) with **Modern Editorial** precision. It evokes the feel of a beautifully typeset paper ledger rather than a cold financial app.
 
 The palette is anchored in **warm earth tones** — parchment backgrounds, charcoal ink, and burnished paper surfaces. Accent colors are **terracotta orange** (action/warnings) and **sage green** (positive/income), both drawn from natural materials. The overall atmosphere is calm, tactile, and premium without being cold.
 
@@ -161,7 +161,7 @@ Each category has a dedicated CSS variable (`--c-food`, `--c-transport`, etc.) a
 
 ## Typography
 
-Two families from Google Fonts, loaded via CDN (`index.html`):
+Two families, self-hosted in `public/fonts/` (loaded via `fonts/fonts.css`):
 - **Inter** (400/500/600/700) — body text, labels, buttons, tab bar, amounts
 - **Fraunces** (500/600, italic) — display headlines, balance figures, card titles
 
@@ -348,9 +348,9 @@ Active tab background is a pseudo-element that scales from 0 to 1 with spring ea
 .seg-thumb { transition: transform .4s var(--spring); transform: translateX(calc(var(--i) * 100%)); }
 ```
 
-### Balance pop
+### Pop (onboarding check & bell)
 ```css
-.balance.pop { animation: pop .45s var(--spring); }
+.onboard-check, .onboard-bell-icon { animation: pop .5s var(--spring) both; }
 @keyframes pop { 40% { transform: scale(1.025); } }
 ```
 
@@ -474,7 +474,7 @@ Slides up from bottom, 30px top radius, grab handle:
 6. Keypad: 4 rows × 3 columns, 47px height, 13px radius
 7. CTA: full-width, 17px radius, ink bg (expense) or green bg (income)
 
-Drag-to-close: pointer events with 0.3x rubber-band resistance upward, 90px threshold.
+Drag-to-close: pointer events with 0.3x rubber-band resistance upward. Close threshold: 90px (new-entry sheet) / 120px (detail sheet).
 
 ### Transaction detail sheet
 Same slide-up + grab handle pattern. Contains:
@@ -483,10 +483,10 @@ Same slide-up + grab handle pattern. Contains:
 3. Day + time subtitle
 4. Close button (36px circle, white at 6% bg)
 5. Amount (Fraunces 48px, green if income)
-6. Detail table (Name, Date, Time) — 1px line borders
-7. Category picker (pill chips with color dot + label)
-8. Create category form: text input + color palette + cancel/save
-9. Action buttons: Close (surface2) / Delete (red at 10%)
+6. Detail table (Name, Date, Time) — 1px line borders, editable in place via the pencil button (name, date, time, amount)
+7. Category picker (pill chips with color dot + label; long-press a custom chip to edit it)
+8. Category editor modal: name input + color palette + icon grid + save/delete
+9. Action buttons: Close (surface2) / Revert (accent, two-tap confirm — performs a hard delete) / Delete (red at 10%)
 
 Content sections reveal with staggered opacity+translateY transitions.
 
@@ -496,6 +496,17 @@ Pill-shaped notification, centered horizontally, 96px from bottom:
 .toast { background: var(--ink); color: var(--bg); font: 600 12.5px 'Inter'; border-radius: 999px; }
 ```
 Fades in with slight upward slide. Auto-dismisses.
+
+### Permission banner
+Slim banner below the app bar (Android only) nudging the user to grant notification access. Surface background, 14px bottom corners, accent "Grant" button, dismissible. Animates in via max-height + opacity; auto-hides once permission is granted.
+
+### Modals (export / import / confirm)
+Centered `.confirm-card` dialog over a strong blurred scrim (`scrim-strong`):
+- **Export**: 5-option segmented period picker (day/week/month/year/all) + date input + live preview + primary CTA
+- **Import**: file picker + row summary (new / duplicates / invalid) + primary CTA
+- **Confirm** (reset all data): title, message, cancel/danger button pair
+
+Scrim taps inside a 400ms grace window after opening are swallowed (so a long-press release doesn't close what just opened).
 
 ### Input fields
 ```css
@@ -519,7 +530,7 @@ All state lives in a single Zustand-like store (`useStore` hook). Key patterns:
 - Single `StoreActions` interface with all action functions
 - Components receive `{ state, actions }` props
 - No routing — view switching via `state.view: 'home' | 'insights' | 'activity' | 'profile'`
-- User profile persisted in `localStorage` (`tally-theme`, `tally-user-cats`, `tally-user-profile`)
+- User data persisted in `localStorage` under `reliquum-*` keys (theme, user cats, profile, display/native currency, exchange rates, install time)
 - Theme applied via `data-theme="dark"` on `<html>`, with inline script in `index.html` for flash-free load
 
 ## Currency

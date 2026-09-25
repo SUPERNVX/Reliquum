@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { StoreState, StoreActions } from '../hooks/useStore';
-import { SYM, RATES, saveRates } from '../data/mockData';
+import { SYM, RATES, saveRates } from '../data/constants';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { Icon } from '../components/ui/Icon';
 import { bridgeAvailable } from '../hooks/bridge';
@@ -81,31 +81,24 @@ export function ProfileView({ state, actions }: ProfileViewProps) {
         </div>
 
         {/* Exchange Rates */}
-        <div className="set-row" style={{ borderBottom: 'none' }}>
+        <div className="set-row no-border">
           <span className="set-ic"><Icon name="i-coin" size={18} /></span>
-          <div style={{ flex: 1 }}>
-            <b style={{ display: 'block' }}>Exchange rates</b>
-            <span style={{ fontSize: 11.5, color: 'var(--muted)', display: 'block', marginTop: 2 }}>
+          <div className="set-main">
+            <b>Exchange rates</b>
+            <span className="set-sub">
               {editRates ? 'Set rates relative to USD' : `1 USD = €${RATES.EUR} / R$${RATES.BRL}`}
             </span>
           </div>
-          <button
-            style={{
-              background: 'none', border: 'none', color: 'var(--accent)',
-              font: '600 12.5px Inter', cursor: 'pointer', padding: '6px 10px',
-              whiteSpace: 'nowrap'
-            }}
-            onClick={() => setEditRates(!editRates)}
-          >
+          <button className="link-btn" onClick={() => setEditRates(!editRates)}>
             {editRates ? 'Cancel' : 'Edit'}
           </button>
         </div>
 
         {editRates && (
-          <div style={{ padding: '0 2px 12px' }}>
-            <div style={{ display: 'flex', gap: 10, marginBottom: 10 }}>
-              <div style={{ flex: 1 }}>
-                <label style={{ font: '500 11px Inter', color: 'var(--muted)', display: 'block', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '.1em' }}>
+          <div className="rate-form">
+            <div className="rate-row">
+              <div className="rate-field">
+                <label className="rate-label">
                   EUR (€)
                 </label>
                 <input
@@ -113,15 +106,11 @@ export function ProfileView({ state, actions }: ProfileViewProps) {
                   step="0.01"
                   value={eurRate}
                   onChange={e => setEurRate(e.target.value)}
-                  style={{
-                    width: '100%', padding: '10px 12px', borderRadius: 10,
-                    border: '1px solid var(--line)', background: 'var(--surface2)',
-                    font: '500 13px Inter', color: 'var(--ink)', outline: 'none'
-                  }}
+                  className="rate-input"
                 />
               </div>
-              <div style={{ flex: 1 }}>
-                <label style={{ font: '500 11px Inter', color: 'var(--muted)', display: 'block', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '.1em' }}>
+              <div className="rate-field">
+                <label className="rate-label">
                   BRL (R$)
                 </label>
                 <input
@@ -129,18 +118,13 @@ export function ProfileView({ state, actions }: ProfileViewProps) {
                   step="0.01"
                   value={brlRate}
                   onChange={e => setBrlRate(e.target.value)}
-                  style={{
-                    width: '100%', padding: '10px 12px', borderRadius: 10,
-                    border: '1px solid var(--line)', background: 'var(--surface2)',
-                    font: '500 13px Inter', color: 'var(--ink)', outline: 'none'
-                  }}
+                  className="rate-input"
                 />
               </div>
             </div>
             <button
-              className="cta"
+              className="cta compact"
               onClick={handleSaveRates}
-              style={{ padding: '12px', fontSize: 13 }}
             >
               Save rates
             </button>
@@ -161,14 +145,14 @@ export function ProfileView({ state, actions }: ProfileViewProps) {
           {/* Monitoring toggle */}
           <div className="set-row">
             <span className="set-ic"><Icon name="i-spark" size={18} /></span>
-            <div style={{ flex: 1 }}>
-              <b style={{ display: 'block' }}>Auto-detect payments</b>
-              <span style={{ fontSize: 11.5, color: 'var(--muted)', display: 'block', marginTop: 2 }}>
-                {state.monitoring
-                  ? 'Monitoring Samsung Pay notifications'
-                  : 'Detect & record payments automatically'}
-              </span>
-            </div>
+          <div className="set-main">
+            <b>Auto-detect payments</b>
+            <span className="set-sub">
+              {state.monitoring
+                ? 'Monitoring Samsung Pay notifications'
+                : 'Detect & record payments automatically'}
+            </span>
+          </div>
             <button
               className="switch"
               role="switch"
@@ -181,20 +165,16 @@ export function ProfileView({ state, actions }: ProfileViewProps) {
           {/* Notification permission — always shows, always opens settings */}
           <div className="set-row">
             <span className="set-ic"><Icon name="i-bell" size={18} /></span>
-            <div style={{ flex: 1 }}>
-              <b style={{ display: 'block' }}>Notification access</b>
-              <span style={{ fontSize: 11.5, color: 'var(--muted)', display: 'block', marginTop: 2 }}>
+            <div className="set-main">
+              <b>Notification access</b>
+              <span className="set-sub">
                 {state.notificationGranted
                   ? 'Permission granted ✓'
                   : 'Required for auto-detection'}
               </span>
             </div>
             <button
-              style={{
-                background: 'none', border: 'none', color: 'var(--accent)',
-                font: '600 12.5px Inter', cursor: 'pointer', padding: '6px 10px',
-                whiteSpace: 'nowrap'
-              }}
+              className="link-btn"
               onClick={actions.openNotificationSettings}
             >
               {state.notificationGranted ? 'Settings' : 'Grant'}

@@ -12,7 +12,8 @@ export function MonthlyChart({ labels, income, spent, format }: MonthlyChartProp
   const [selIdx, setSelIdx] = useState(-1);
   const [tipPos, setTipPos] = useState({ left: 0, top: 0 });
 
-  const max = Math.max(...income, ...spent);
+  // Guard: all-zero values would yield NaN heights (0/0)
+  const max = Math.max(0, ...income, ...spent) || 1;
 
   useLayoutEffect(() => {
     const chart = chartRef.current;

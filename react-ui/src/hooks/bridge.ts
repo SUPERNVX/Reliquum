@@ -8,7 +8,7 @@
  */
 
 import type { Transaction, CurrencyCode } from '../types';
-import { RATES } from '../data/mockData';
+import { RATES } from '../data/constants';
 
 /* ── Types ─────────────────────────────────────────────────── */
 
@@ -67,6 +67,8 @@ declare global {
       resetAllData: () => string;
       exportCsv: (csvContent: string, fileName: string) => string;
     };
+    /** Push hook: Android calls this when PaymentNotificationListener saves a new transaction. */
+    __reliquumOnNewTransaction?: () => void;
   }
 }
 

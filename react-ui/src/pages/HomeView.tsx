@@ -2,11 +2,11 @@ import type { StoreState, StoreActions } from '../hooks/useStore';
 import {
   fmt, balance, calcIncomeMonth, calcSpentMonth,
   calcWeekData, calcMonthData,
-  getWeekLabels,
+  getWeekLabels, getMonthLabels,
 } from '../utils/formatters';
 import { TransactionItem } from '../components/ui/TransactionItem';
 import { BarChart } from '../components/ui/BarChart';
-import { SYM, RATES, CURRENCY_LOCALE } from '../data/mockData';
+import { SYM, RATES, CURRENCY_LOCALE } from '../data/constants';
 
 const MONTH_NAME = new Date().toLocaleString('en-US', { month: 'long' });
 
@@ -45,8 +45,8 @@ export function HomeView({ state, actions }: HomeViewProps) {
       }
     : {
         vals: calcMonthData(state.tx),
-        labs: getWeekLabels(),
-        suffix: 'this month',
+        labs: getMonthLabels(),
+        suffix: 'in the last 6 months',
       };
 
   const chartTotal = vals.reduce((a, b) => a + b, 0);

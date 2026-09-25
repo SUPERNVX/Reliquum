@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { CategoryConfig, CategoryKey } from '../../types';
-import { PALETTE } from '../../data/mockData';
+import { PALETTE } from '../../data/constants';
 import { CatIcon, CATEGORY_ICONS } from './CatIcon';
 import { Modal } from './Modal';
 
@@ -70,11 +70,10 @@ export function CategoryEditor({
       title={isNew ? 'New category' : 'Edit category'}
       message={isNew ? 'Pick a name, color and icon.' : undefined}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+      <div className="cat-edit-head">
         <span
+          className="cat-edit-ic"
           style={{
-            width: 40, height: 40, borderRadius: 13, flex: 'none',
-            display: 'grid', placeItems: 'center',
             background: `color-mix(in srgb, ${color} 15%, transparent)`,
             color,
           }}
@@ -83,7 +82,6 @@ export function CategoryEditor({
         </span>
         <input
           className="cat-input"
-          style={{ marginBottom: 0 }}
           placeholder="Category name"
           value={label}
           onChange={e => setLabel(e.target.value)}

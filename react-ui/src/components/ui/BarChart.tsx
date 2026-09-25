@@ -18,7 +18,8 @@ export function BarChart({ values, labels, selIdx, onSelect, format }: BarChartP
     onSelect(Number(col.getAttribute('data-i')));
   }, [onSelect]);
 
-  const max = Math.max(...values);
+  // Guard: all-zero values would yield NaN heights (0/0)
+  const max = Math.max(0, ...values) || 1;
 
   useLayoutEffect(() => {
     const chart = chartRef.current;

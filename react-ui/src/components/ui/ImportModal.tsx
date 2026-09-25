@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react';
 import type { StoreState, StoreActions } from '../../hooks/useStore';
-import { CATS, RATES } from '../../data/mockData';
+import { CATS, RATES } from '../../data/constants';
 import { Modal } from './Modal';
 import { parseCsv, type ImportRow } from '../../utils/export';
 
-interface ImportSheetProps {
+interface ImportModalProps {
   state: StoreState;
   actions: StoreActions;
 }
 
-export function ImportSheet({ state, actions }: ImportSheetProps) {
+export function ImportModal({ state, actions }: ImportModalProps) {
   const open = state.importOpen;
   const [fileName, setFileName] = useState('');
   const [rows, setRows] = useState<ImportRow[]>([]);
@@ -76,10 +76,7 @@ export function ImportSheet({ state, actions }: ImportSheetProps) {
       title="Import statement"
       message="Select a CSV exported by Reliquum (Date,Name,Category,Amount,Note). Duplicates already in the app are skipped."
     >
-      <label
-        className="cat-input"
-        style={{ display: 'block', textAlign: 'center', cursor: 'pointer', marginBottom: 12 }}
-      >
+      <label className="cat-input file-drop">
         {fileName || 'Choose CSV file…'}
         <input
           type="file"
@@ -98,10 +95,9 @@ export function ImportSheet({ state, actions }: ImportSheetProps) {
       <div className="confirm-btns">
         <button className="confirm-cancel" onClick={close}>Cancel</button>
         <button
-          className="confirm-danger"
+          className="confirm-primary"
           onClick={handleImport}
           disabled={preview.fresh.length === 0}
-          style={{ background: 'var(--accent)', color: '#FFF6EC' }}
         >
           Import CSV
         </button>

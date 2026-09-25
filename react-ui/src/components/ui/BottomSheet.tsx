@@ -1,7 +1,7 @@
 import { useRef, useCallback, useState } from 'react';
 import type { TransactionType, CategoryKey, CurrencyCode, CategoryConfig } from '../../types';
 import type { StoreActions } from '../../hooks/useStore';
-import { CATS, EXP_CATS, INC_CATS, SYM, CURRENCY_LOCALE } from '../../data/mockData';
+import { CATS, EXP_CATS, INC_CATS, SYM, CURRENCY_LOCALE } from '../../data/constants';
 import { CatIcon } from './CatIcon';
 import { SegmentedControl } from './SegmentedControl';
 
@@ -22,25 +22,28 @@ interface BottomSheetProps {
 export function BottomSheet({ open, type, amtStr, chip, currency, userCats, onClose, onTypeChange, onAmtChange, onChipChange, onConfirm }: BottomSheetProps) {
   const grabRef = useRef<HTMLDivElement>(null);
   const [dragStart, setDragStart] = useState<number | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [dragging, setDragging] = useState(false);
 
   const handleGrabDown = useCallback((e: React.PointerEvent) => {
     setDragStart(e.clientY);
+    setDragging(true);
     grabRef.current?.setPointerCapture(e.pointerId);
   }, []);
 
   const handleGrabMove = useCallback((e: React.PointerEvent) => {
     if (dragStart === null) return;
-    const dy = Math.max(0, e.clientY - dragStart);
-    const sheet = grabRef.current?.parentElement;
-    if (sheet) sheet.style.transform = `translateY(${dy}px)`;
+    const dy = e.clientY - dragStart;
+    // Rubber-band resistance: full follow downward, 0.3x upward
+    setOffset(dy > 0 ? dy : dy * 0.3);
   }, [dragStart]);
 
   const handleGrabUp = useCallback((e: React.PointerEvent) => {
     if (dragStart === null) return;
     const dy = e.clientY - dragStart;
     setDragStart(null);
-    const sheet = grabRef.current?.parentElement;
-    if (sheet) sheet.style.transform = '';
+    setDragging(false);
+    setOffset(0);
     if (dy > 90) onClose();
   }, [dragStart, onClose]);
 
@@ -73,8 +76,11 @@ export function BottomSheet({ open, type, amtStr, chip, currency, userCats, onCl
   return (
     <>
       <div className={`scrim${open ? ' open' : ''}`} onClick={onClose} />
-      <div className={`sheet${open ? ' open' : ''}`}>
-        <div ref={grabRef} className="grab" onPointerDown={handleGrabDown} onPointerMove={handleGrabMove} onPointerUp={handleGrabUp} />
+      <div
+        className={`sheet${open ? ' open' : ''}`}
+        style={dragging ? { transform: `translateY(${offset}px)`, transition: 'none' } : undefined}
+      >
+        <div ref={grabRef} className="grab" onPointerDown={handleGrabDown} onPointerMove={handleGrabMove} onPointerUp={handleGrabUp} onPointerCancel={handleGrabUp} />
         <div className="sheet-head">
           <span className="label">New entry</span>
           <button className="icon-btn" aria-label="Close" onClick={onClose}>

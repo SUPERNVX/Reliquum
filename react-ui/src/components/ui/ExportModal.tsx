@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { StoreState, StoreActions } from '../../hooks/useStore';
-import { SYM, RATES } from '../../data/mockData';
+import { SYM, RATES } from '../../data/constants';
 import { SegmentedControl } from './SegmentedControl';
 import { Modal } from './Modal';
 import { bridgeAvailable, requestExportCsv } from '../../hooks/bridge';
@@ -24,12 +24,12 @@ const EXPORT_OPTIONS = [
 
 const YEAR = new Date().getFullYear();
 
-interface ExportSheetProps {
+interface ExportModalProps {
   state: StoreState;
   actions: StoreActions;
 }
 
-export function ExportSheet({ state, actions }: ExportSheetProps) {
+export function ExportModal({ state, actions }: ExportModalProps) {
   const open = state.exportOpen;
   const [exportKind, setExportKind] = useState<ExportKind>('month');
   const [exportDay, setExportDay] = useState(todayIso());
@@ -138,7 +138,7 @@ export function ExportSheet({ state, actions }: ExportSheetProps) {
       </p>
       <div className="confirm-btns">
         <button className="confirm-cancel" onClick={close}>Cancel</button>
-        <button className="confirm-danger" onClick={handleExport} style={{ background: 'var(--accent)', color: '#FFF6EC' }}>
+        <button className="confirm-primary" onClick={handleExport}>
           Export CSV
         </button>
       </div>

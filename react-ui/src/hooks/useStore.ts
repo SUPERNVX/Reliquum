@@ -1,6 +1,6 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useMemo, useRef } from 'react';
 import type { Transaction, ViewName, TransactionType, CategoryKey, CurrencyCode, CategoryConfig, UserProfile } from '../types';
-import { CATS, EXP_CATS, INC_CATS, RATES } from '../data/mockData';
+import { CATS, EXP_CATS, INC_CATS, RATES, clearRates } from '../data/constants';
 import type { ImportRow } from '../utils/export';
 import {
   bridgeAvailable,
@@ -119,6 +119,8 @@ function clearAllLocalData() {
   localStorage.removeItem(THEME_KEY);
   localStorage.removeItem(INSTALL_KEY);
   localStorage.removeItem(NATIVE_CURRENCY_KEY);
+  localStorage.removeItem(DISPLAY_CURRENCY_KEY);
+  clearRates();
 }
 
 export interface StoreState {
@@ -180,7 +182,6 @@ export interface StoreActions {
   setTheme: (t: 'light' | 'dark') => void;
   toggleNotif: () => void;
   removeTx: (id: number) => void;
-  reverseTx: (id: number) => void;
   updateTx: (txId: number, updates: { name: string; iso: string; time: string; amount: number }) => void;
   addTx: () => void;
   importTxs: (rows: ImportRow[]) => { imported: number; duplicates: number; unknownCats: number };
@@ -240,7 +241,6 @@ export function useStore() {
     };
   });
 
-  const replayRef = useRef(false);
   // Ref for bridge availability (used in addTx to avoid recreating callback on every keystroke)
   const bridgeRef = useRef(state.bridgeAvailable);
   bridgeRef.current = state.bridgeAvailable;
@@ -253,6 +253,9 @@ export function useStore() {
   // Ref for native currency (immutable after onboarding)
   const nativeCurrencyRef = useRef(state.nativeCurrency);
   nativeCurrencyRef.current = state.nativeCurrency;
+  // Ref snapshot of the sheet draft fields (keeps addTx referentially stable)
+  const draftRef = useRef({ amtStr: state.amtStr, type: state.type, chip: state.chip });
+  draftRef.current = { amtStr: state.amtStr, type: state.type, chip: state.chip };
 
   // ── Bridge initialisation ──────────────────────────────────
 
@@ -332,8 +335,6 @@ export function useStore() {
 
   const setView = useCallback((v: ViewName) => {
     setState(s => ({ ...s, view: v, selIdx: s.chartMode === 'week' ? 1 : 5 }));
-    replayRef.current = true;
-    setTimeout(() => { replayRef.current = false; }, 50);
   }, []);
 
   const setCurrency = useCallback((c: CurrencyCode) => {
@@ -442,20 +443,6 @@ export function useStore() {
     }
   }, []);
 
-  const reverseTx = useCallback((id: number) => {
-    setState(s => {
-      const newTx = s.tx.filter(x => x.id !== id);
-      return { ...s, tx: newTx };
-    });
-    if (bridgeRef.current) {
-      deleteTransaction(id);
-      const newBal = fetchBalance();
-      if (newBal !== null) {
-        setState(s => ({ ...s, realBalance: newBal }));
-      }
-    }
-  }, []);
-
   const updateTx = useCallback((txId: number, updates: { name: string; iso: string; time: string; amount: number }) => {
     const prev = txRef.current.find(t => t.id === txId);
     if (!prev) return;
@@ -487,12 +474,13 @@ export function useStore() {
   }, [loadFromBridge]);
 
   const addTx = useCallback(() => {
-    const rawV = Math.round(parseFloat(state.amtStr) * 100) / 100;
+    const { amtStr, type, chip } = draftRef.current;
+    const rawV = Math.round(parseFloat(amtStr) * 100) / 100;
     if (!(rawV > 0)) return;
-    const isExpense = state.type !== 'income';
-    const merchant = state.chip;
-    const v = rawV / RATES[state.currency];
-    const nativeAmount = rawV * RATES[state.nativeCurrency] / RATES[state.currency];
+    const isExpense = type !== 'income';
+    const merchant = chip;
+    const v = rawV / RATES[currencyRef.current];
+    const nativeAmount = rawV * RATES[nativeCurrencyRef.current] / RATES[currencyRef.current];
     const ts = Date.now();
 
     setState(s => {
@@ -530,7 +518,7 @@ export function useStore() {
       setState(s => ({ ...s, tx: s.tx.filter(t => t.id !== ts) }));
       loadFromBridge();
     }
-  }, [state.amtStr, state.type, state.chip, state.currency, state.nativeCurrency, state.userProfile, loadFromBridge]);
+  }, [loadFromBridge]);
 
   // ── CSV import ─────────────────────────────────────────────
 
@@ -663,10 +651,10 @@ export function useStore() {
     // Room DB default balance and make it look like "real data" of 0,
     // which would hide the mock fallback on next restart. The balance
     // stays as Room default (0) until the first real transaction arrives.
-    if (state.bridgeAvailable) {
+    if (bridgeRef.current) {
       loadFromBridge();
     }
-  }, [state.bridgeAvailable, loadFromBridge]);
+  }, [loadFromBridge]);
 
   // ── Bridge / Monitoring ────────────────────────────────────
 
@@ -735,9 +723,9 @@ export function useStore() {
     });
   }, []);
 
-  return {
-    state,
-    actions: {
+  // All callbacks above are referentially stable (empty dep lists + refs), so
+  // this memo resolves once and keeps effect subscriptions in App.tsx stable.
+  const actions = useMemo(() => ({
       setView,
       setCurrency,
       togglePrivacy,
@@ -760,7 +748,6 @@ export function useStore() {
       setTheme,
       toggleNotif,
       removeTx,
-      reverseTx,
       updateTx,
       addTx,
       importTxs,
@@ -778,6 +765,16 @@ export function useStore() {
       openNotificationSettings: openNotificationSettingsAction,
       refreshNotificationPermission,
       resetAllData,
-    } as StoreActions,
-  };
+  }) as StoreActions, [
+    setView, setCurrency, togglePrivacy, setChartMode, setSelIdx, toggleExpanded,
+    setType, setAmtStr, setChip, openSheet, closeSheet, openDetail, closeDetail,
+    openExport, closeExport, openReset, closeReset, openImport, closeImport,
+    setTheme, toggleNotif, removeTx, updateTx, addTx, importTxs, toast,
+    addCat, updateCat, removeCat, updateTxCat, setOnboardingName,
+    setOnboardingCurrency, completeOnboarding, loadFromBridge,
+    toggleMonitoringAction, openNotificationSettingsAction,
+    refreshNotificationPermission, resetAllData,
+  ]);
+
+  return { state, actions };
 }

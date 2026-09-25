@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import type { Transaction, CurrencyCode, CategoryConfig } from '../../types';
-import { CATS } from '../../data/mockData';
+import { CATS } from '../../data/constants';
 import { fmt } from '../../utils/formatters';
 import { CatIcon } from './CatIcon';
 
@@ -23,8 +23,16 @@ export function TransactionRow({ transaction: t, index = 0, currency, userCats, 
   }, [t, onOpenDetail]);
 
   return (
-    <div className="tx-row" style={{ animationDelay: delay + 'ms' }} onClick={handleClick}>
-      <span className="tx-row-ic" style={{ background: c.color + '1F' }}>
+    <div
+      className="tx-row"
+      role="button"
+      tabIndex={0}
+      style={{ animationDelay: delay + 'ms' }}
+      onClick={handleClick}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleClick(); } }}
+    >
+      {/* 12% tint of the category color (same rendered value as the old '#rrggbbaa' concat) */}
+      <span className="tx-row-ic" style={{ background: `color-mix(in srgb, ${c.color} 12%, transparent)` }}>
         <CatIcon name={c.icon} />
       </span>
       <div className="tx-row-main">

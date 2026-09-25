@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import type { Transaction, CurrencyCode, CategoryConfig } from '../../types';
-import { CATS } from '../../data/mockData';
+import { CATS } from '../../data/constants';
 import { fmt } from '../../utils/formatters';
 import { CatIcon } from './CatIcon';
 
@@ -27,7 +27,14 @@ export function TransactionItem({ transaction: t, isNew, currency, userCats, onO
   ].filter(Boolean).join(' ');
 
   return (
-    <div className={cls} onClick={handleClick} style={{ '--c': c.cssVar || c.color } as React.CSSProperties}>
+    <div
+      className={cls}
+      role="button"
+      tabIndex={0}
+      onClick={handleClick}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleClick(); } }}
+      style={{ '--c': c.cssVar || c.color } as React.CSSProperties}
+    >
       <span className="tx-ic"><CatIcon name={c.icon} /></span>
       <div className="tx-main">
         <b>{t.name}</b>

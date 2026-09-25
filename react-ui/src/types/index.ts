@@ -31,9 +31,3 @@ export interface UserProfile {
   name: string;
   currency: CurrencyCode;
 }
-
-export interface Account {
-  key: string;
-  name: string;
-  sub: string;
-}

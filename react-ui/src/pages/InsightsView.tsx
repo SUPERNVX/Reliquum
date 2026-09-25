@@ -1,5 +1,5 @@
 import type { StoreState } from '../hooks/useStore';
-import { CATS, EXP_CATS } from '../data/mockData';
+import { CATS, EXP_CATS } from '../data/constants';
 import {
   fmt0, fmt, calcMonthIncome, calcMonthSpent,
   getMonthLabels, calcLastMonthSpent,

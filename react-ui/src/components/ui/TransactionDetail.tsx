@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { Transaction, CategoryConfig, CategoryKey, CurrencyCode } from '../../types';
-import { CATS, PALETTE, RATES } from '../../data/mockData';
+import { CATS, PALETTE, RATES } from '../../data/constants';
 import { fmt } from '../../utils/formatters';
 import { CatIcon } from './CatIcon';
 import { CategoryEditor } from './CategoryEditor';
@@ -36,7 +36,6 @@ export function TransactionDetail({ tx, userCats, currency, onClose, onRemove, o
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [editorKey, setEditorKey] = useState<CategoryKey | 'new' | null>(null);
-  const [newColor, setNewColor] = useState(PALETTE[0]);
   const [confirmReverse, setConfirmReverse] = useState(false);
   // ── Field editing (pencil) ──
   const [editing, setEditing] = useState(false);
@@ -54,7 +53,6 @@ export function TransactionDetail({ tx, userCats, currency, onClose, onRemove, o
       setOffset(0);
       setDragging(false);
       setEditorKey(null);
-      setNewColor(PALETTE[0]);
       setConfirmReverse(false);
       setEditing(false);
       requestAnimationFrame(() => {
@@ -132,7 +130,6 @@ export function TransactionDetail({ tx, userCats, currency, onClose, onRemove, o
   const handleCreate = (key: string, config: CategoryConfig) => {
     onAddCat(key, config);
     onUpdateTxCat(tx.id, key);
-    setNewColor(PALETTE[0]);
   };
 
   const handleEditCat = (key: string, config: CategoryConfig) => {
@@ -181,7 +178,6 @@ export function TransactionDetail({ tx, userCats, currency, onClose, onRemove, o
           onPointerMove={onDragMove}
           onPointerUp={onDragEnd}
           onPointerCancel={onDragEnd}
-          style={{ touchAction: 'none' }}
         >
           <div className="grab" />
           <div className="detail-head">
@@ -190,7 +186,7 @@ export function TransactionDetail({ tx, userCats, currency, onClose, onRemove, o
               <h3 className="detail-name">{tx.name}</h3>
               <p className="detail-sub">{tx.day}{tx.time ? ' · ' + tx.time : ''}</p>
             </div>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div className="detail-head-btns">
               <button className="detail-close" onClick={() => (editing ? setEditing(false) : startEditing())} aria-label={editing ? 'Cancel editing' : 'Edit transaction'}>
                 {editing ? (
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
@@ -216,21 +212,21 @@ export function TransactionDetail({ tx, userCats, currency, onClose, onRemove, o
         <dl className="detail-rows">
           {editing ? (
             <>
-              <div className="detail-row" style={{ display: 'block' }}>
-                <dt className="detail-row-label" style={{ marginBottom: 6 }}>Name</dt>
+              <div className="detail-row detail-row-block">
+                <dt className="detail-row-label">Name</dt>
                 <dd><input className="cat-input" value={editName} onChange={e => setEditName(e.target.value)} maxLength={40} /></dd>
               </div>
-              <div className="detail-row" style={{ display: 'block' }}>
-                <dt className="detail-row-label" style={{ marginBottom: 6 }}>Date</dt>
+              <div className="detail-row detail-row-block">
+                <dt className="detail-row-label">Date</dt>
                 <dd><input type="date" className="cat-input" value={editDate} onChange={e => setEditDate(e.target.value)} /></dd>
               </div>
-              <div className="detail-row" style={{ display: 'flex', gap: 8 }}>
-                <div style={{ flex: 1 }}>
-                  <dt className="detail-row-label" style={{ marginBottom: 6 }}>Time</dt>
+              <div className="detail-row detail-row-split">
+                <div className="detail-field">
+                  <dt className="detail-row-label">Time</dt>
                   <dd><input type="time" className="cat-input" value={editTime} onChange={e => setEditTime(e.target.value)} /></dd>
                 </div>
-                <div style={{ flex: 1 }}>
-                  <dt className="detail-row-label" style={{ marginBottom: 6 }}>Amount ({currency})</dt>
+                <div className="detail-field">
+                  <dt className="detail-row-label">Amount ({currency})</dt>
                   <dd><input type="number" min="0.01" step="0.01" className="cat-input" value={editAmt} onChange={e => setEditAmt(e.target.value)} /></dd>
                 </div>
               </div>
@@ -277,7 +273,7 @@ export function TransactionDetail({ tx, userCats, currency, onClose, onRemove, o
           open={editorKey !== null}
           catKey={editorKey === 'new' ? null : editorKey}
           initialLabel={editorKey !== null && editorKey !== 'new' ? (allCats[editorKey]?.label ?? '') : ''}
-          initialColor={editorKey !== null && editorKey !== 'new' ? (allCats[editorKey]?.color ?? PALETTE[0]) : newColor}
+          initialColor={editorKey !== null && editorKey !== 'new' ? (allCats[editorKey]?.color ?? PALETTE[0]) : PALETTE[0]}
           initialIcon={editorKey !== null && editorKey !== 'new' ? (allCats[editorKey]?.icon ?? 'Coins') : (isIncome ? 'Banknote' : 'ShoppingBag')}
           isIncome={isIncome}
           existingKeys={new Set(Object.keys(allCats))}

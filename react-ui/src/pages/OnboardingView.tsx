@@ -118,13 +118,7 @@ export function OnboardingView({ state, actions }: OnboardingViewProps) {
               To automatically detect & record Samsung Pay payments,
               Reliquum needs <b>notification access</b>.
             </p>
-            <div style={{
-              margin: '18px 0 8px', padding: '10px 16px',
-              borderRadius: 10, fontSize: 13,
-              background: 'var(--card)',
-              color: state.notificationGranted ? '#4ade80' : '#f87171',
-              fontWeight: 600,
-            }}>
+            <div className={`onboard-perm ${state.notificationGranted ? 'ok' : 'bad'}`}>
               {state.notificationGranted
                 ? '✅ Permission granted'
                 : '❌ Permission required'}
@@ -136,8 +130,7 @@ export function OnboardingView({ state, actions }: OnboardingViewProps) {
                 Grant access
               </button>
               <button
-                className="cta onboard-cta"
-                style={{ background: 'var(--card)', color: 'var(--fg)', marginTop: 0 }}
+                className="cta onboard-cta cta-ghost"
                 onClick={goNext}
               >
                 Skip for now
@@ -166,8 +159,9 @@ export function OnboardingView({ state, actions }: OnboardingViewProps) {
 
       <div className="onboard-dots">
         {[0, 1, 2].map(i => {
-          const dotStep = bridgeAvailable() ? i : (i < 2 ? i : 3);
-          return <span key={i} className={`onboard-dot${dotStep === step ? ' is-active' : ''}`} />;
+          // 4 steps (0–3) map onto 3 dots: the last dot also lights up on the final step
+          const active = Math.min(step, 2);
+          return <span key={i} className={`onboard-dot${active === i ? ' is-active' : ''}`} />;
         })}
       </div>
     </div>

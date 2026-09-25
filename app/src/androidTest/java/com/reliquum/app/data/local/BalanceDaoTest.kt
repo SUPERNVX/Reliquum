@@ -58,7 +58,8 @@ class BalanceDaoTest {
     @Test
     fun property_1a_store_and_retrieve_integer_balance() = runBlocking {
         // Arrange
-        balanceDao.setBalance(BalanceEntity(amount = 100.0))
+        balanceDao.setBalance(BalanceEntity(amount =
+            100.0))
 
         // Act
         val retrieved = balanceDao.getBalance()
