@@ -22,7 +22,7 @@ A local-first Android personal-finance app. It passively captures **Samsung Wall
 | Kotlin / AGP / KSP | 1.9.22 / 8.13.2 / 1.9.22-1.0.17 |
 | JDK for Gradle | 17 |
 | Room DB name / version | `reliquum_database` / 5 |
-| UI stack | React 19.2, Vite 8, Tailwind CSS 4, TypeScript 6, `lucide-react` 1.48 |
+| UI stack | React 19.3, Vite 8.3, Tailwind CSS 4.3, TypeScript 6.0, `lucide-react` 1.70 |
 | Lint/typecheck | `oxlint` + `tsc -b --noEmit` (no ESLint/Prettier) |
 | Test stack | JUnit4 + MockK + Turbine + Kotest Property; Room instrumentation tests |
 | Device used for manual testing | Samsung Galaxy S24 (`SM-S921B`), Android 16, ADB over TLS |
