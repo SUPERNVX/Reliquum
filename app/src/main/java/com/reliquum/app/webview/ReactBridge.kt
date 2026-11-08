@@ -44,7 +44,7 @@ class ReactBridge(
                 ?: runBlocking(Dispatchers.IO) { balanceManager.getBalanceFlow().first() }
             JSONObject().apply {
                 put("success", true)
-                put("balance", balance.toDouble())
+                put("balance", balance)
             }.toString()
         } catch (e: Exception) {
             Log.e(TAG, "getBalance error", e)
@@ -489,10 +489,10 @@ class ReactBridge(
         return JSONObject().apply {
             put("id", tx.id)
             put("merchant", tx.merchant)
-            put("amount", tx.amount.toDouble())
+            put("amount", tx.amount)
             put("timestamp", tx.timestamp)
             put("date", date)
-            put("resultingBalance", tx.resultingBalance.toDouble())
+            put("resultingBalance", tx.resultingBalance)
             put("category", tx.category)
             put("isExpense", tx.isExpense)
         }

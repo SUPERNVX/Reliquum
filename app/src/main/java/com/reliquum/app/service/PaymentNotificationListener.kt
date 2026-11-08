@@ -1,5 +1,6 @@
 package com.reliquum.app.service
 
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.service.notification.NotificationListenerService
@@ -82,7 +83,13 @@ class PaymentNotificationListener : NotificationListenerService() {
             ?.toString()
         val message = if (!bigText.isNullOrBlank()) bigText else text
 
-        Log.d(TAG, "SPAY_NOTIF title='$title' text='$text' bigText='$bigText' msg='$message' channel=${sbn.notification.channelId}")
+        // getChannelId() exige API 26; minSdk é 24.
+        val channelId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            sbn.notification.channelId
+        } else {
+            "n/a"
+        }
+        Log.d(TAG, "SPAY_NOTIF title='$title' text='$text' bigText='$bigText' msg='$message' channel=$channelId")
 
         // Extract merchant from message by removing the amount pattern
         val merchantFromMessage = extractMerchantFromText(message)

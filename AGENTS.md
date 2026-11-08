@@ -18,9 +18,9 @@ A local-first Android personal-finance app. It passively captures **Samsung Wall
 | Item | Value |
 |---|---|
 | Android package / applicationId | `com.reliquum.app` |
-| compileSdk / targetSdk / minSdk | 34 / 34 / 24 |
-| Kotlin / AGP / KSP | 1.9.22 / 8.13.2 / 1.9.22-1.0.17 |
-| JDK for Gradle | 17 |
+| compileSdk / targetSdk / minSdk | 36 / 34 / 24 |
+| Kotlin / AGP / KSP | 2.3.21 / 8.13.2 / 2.3.13 |
+| JDK for Gradle | 17+ (JDK 21 no ambiente atual) |
 | Room DB name / version | `reliquum_database` / 5 |
 | UI stack | React 19.3, Vite 8.3, Tailwind CSS 4.3, TypeScript 6.0, `lucide-react` 1.70 |
 | Lint/typecheck | `oxlint` + `tsc -b --noEmit` (no ESLint/Prettier) |
@@ -187,7 +187,7 @@ $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
 .\gradlew.bat installDebug
 ```
 
-If Gradle cannot find Java, point `JAVA_HOME` at a JDK **17** (not 21).
+If Gradle cannot find Java, point `JAVA_HOME` at a JDK **17 or newer** (AGP 8.13 supports 17–21; this repo builds with the Android Studio JBR 21).
 
 Device helpers:
 
