@@ -320,4 +320,43 @@ class RegexTransactionParserTest {
         val success = result as ParseOutcome.Success
         assertTrue(success.data.timestamp in before..after)
     }
+
+    // =========================================================================
+    // Testes de formato real Samsung Wallet (moeda estrangeira)
+    // =========================================================================
+
+    @Test
+    fun `parse real Samsung Wallet USD purchase`() {
+        // Formato capturado via notif-reader em 2026-09-25:
+        // title="Nomad", text="CRMH FOOD SERVICES USD  3,78"
+        // O listener extrai o comerciante e passa como título.
+        val result = parser.parse("CRMH FOOD SERVICES", "CRMH FOOD SERVICES USD  3,78")
+
+        assertTrue(result is ParseOutcome.Success)
+        val success = result as ParseOutcome.Success
+        assertEquals("CRMH FOOD SERVICES", success.data.merchant)
+        assertEquals(3.78, success.data.amount, 0.001)
+    }
+
+    @Test
+    fun `parse USD amount with lowercase prefix`() {
+        val result = parser.parse("Store", "Compra usd 10,00 aprovada")
+
+        assertTrue(result is ParseOutcome.Success)
+        val success = result as ParseOutcome.Success
+        assertEquals(10.0, success.data.amount, 0.001)
+    }
+
+    @Test
+    fun `reject Samsung Rewards points notification`() {
+        // "Você ganhou 5 pontos..." — promoção, não compra.
+        val result = parser.parse(
+            "Samsung Wallet",
+            "Você ganhou 5 pontos. Toque aqui para verificar seus pontos do Samsung Rewards."
+        )
+
+        assertTrue(result is ParseOutcome.Error)
+        val error = result as ParseOutcome.Error
+        assertEquals(ParseError.NonPurchase, error.error)
+    }
 }

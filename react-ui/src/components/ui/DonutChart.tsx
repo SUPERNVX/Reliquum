@@ -63,7 +63,7 @@ export function DonutChart({ entries, total, format }: DonutChartProps) {
             </div>
             <div className="lg-bar">
               <u style={{
-                width: revealed ? segs[i].pct.toFixed(1) + '%' : '0%',
+                transform: `scaleX(${revealed ? segs[i].pct / 100 : 0})`,
                 background: e.color,
                 transitionDelay: (i * 70 + 200) + 'ms',
               }} />

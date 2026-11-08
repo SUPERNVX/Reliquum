@@ -25,7 +25,7 @@ export function BudgetBar({ label, spent, budget, color, currency, delay = 0 }: 
       </div>
       <div className="bd-bar">
         <u style={{
-          width: revealed ? Math.min(pct, 100) + '%' : '0%',
+          transform: `scaleX(${revealed ? Math.min(pct, 100) / 100 : 0})`,
           background: over ? 'var(--accent)' : color,
           transitionDelay: delay + 'ms',
         }} />

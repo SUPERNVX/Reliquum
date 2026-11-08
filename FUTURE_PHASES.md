@@ -42,9 +42,10 @@ Objetivo: descobrir o pacote real do Samsung Wallet e validar o conteúdo das no
 
 Objetivo: parar de processar notificações de apps que não são o Samsung Wallet.
 
-1. Descobrir o pacote real via Fase A (ex: `com.samsung.android.spay` ou variante da Wallet)
-2. Adicionar o pacote descoberto + `com.reliquum.simulator` ao `SAMSUNG_PAY_PACKAGES` em `PaymentNotificationListener.kt`
-3. **`DEBUG_BYPASS_PACKAGE_FILTER = false`** — ativar o filtro de pacote de verdade
+1. ~~Descobrir o pacote real via Fase A~~ ✅ Pacote real confirmado via **notif-reader** em 25/09/2026: `com.samsung.android.spay` (já estava na whitelist `SAMSUNG_PAY_PACKAGES`)
+2. Formato real descoberto: `"CRMH FOOD SERVICES USD  3,78"` (title = nome do cartão, ex: `"Nomad"`) — exigiu suporte a `USD` no parser (Fase C.2)
+3. **`DEBUG_BYPASS_PACKAGE_FILTER = false`** ✅ — filtro ativado em `PaymentNotificationListener.kt`
+4. Verificado no S24: notificação `com.android.shell` gera só `ALL_NOTIF`, sem `SPAY_NOTIF`/`PARSE_*` (descartada pelo filtro)
 
 ## Fase C — Endurecer o Parser (✅ código concluído, testes a adicionar)
 
@@ -100,9 +101,10 @@ App Android standalone (independente do Reliquum) que:
 
 | Fase | Status |
 |------|--------|
-| A — Notification Inspector | ⏳ Pendente |
-| B — Habilitar Filtro de Pacote | ⏳ Pendente |
+| A — Notification Inspector | ✅ Concluído (via app standalone `notif-reader/`) |
+| B — Habilitar Filtro de Pacote | ✅ Concluído (25/09/2026, pacote `com.samsung.android.spay` confirmado) |
 | C — Endurecer Parser | ✅ Concluído (código + 6 testes) |
+| C.2 — Suporte a `USD` (moeda estrangeira) | ✅ Concluído (25/09/2026, regex + extração + 4 testes) |
 | D — Testes e Build | ✅ Concluído (131 testes verdes) |
 | Extra 1 — Excluir simulator/ | ✅ Concluído |
 | Extra 2 — App leitor de notificações | ✅ Concluído (notif-reader/) |

@@ -45,6 +45,7 @@ export function TransactionDetail({ tx, userCats, currency, onClose, onRemove, o
   const [editAmt, setEditAmt] = useState('');
 
   const startY = useRef(0);
+  const startTs = useRef(0);
   const sheetRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -76,6 +77,7 @@ export function TransactionDetail({ tx, userCats, currency, onClose, onRemove, o
     // inside the drag zone (pencil, close). Capture only once a
     // real downward drag begins (see onDragMove).
     startY.current = e.clientY;
+    startTs.current = Date.now();
     setDragging(true);
   }, []);
 
@@ -91,7 +93,10 @@ export function TransactionDetail({ tx, userCats, currency, onClose, onRemove, o
   const onDragEnd = useCallback(() => {
     if (!dragging) return;
     setDragging(false);
-    if (offset > THRESHOLD) {
+    // Velocity-based dismissal: a fast downward flick closes even below the threshold
+    const dt = Math.max(Date.now() - startTs.current, 1);
+    const fast = offset > 0 && offset / dt > 0.11;
+    if (offset > THRESHOLD || fast) {
       onClose();
     } else {
       setOffset(0);

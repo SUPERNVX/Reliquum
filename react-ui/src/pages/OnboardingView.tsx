@@ -28,7 +28,7 @@ export function OnboardingView({ state, actions }: OnboardingViewProps) {
       setStep(s => s + 1);
       setDir('in');
       timerRef.current = null;
-    }, 320);
+    }, 220); // matches obSlideOut .2s exit
   }, []);
 
   const handleFinish = () => {

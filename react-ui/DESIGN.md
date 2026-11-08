@@ -246,6 +246,8 @@ Consistently **rounded**, warm and organic:
 
 All animations use CSS `@keyframes` + cubic-bezier easing. No animation libraries.
 
+**Asymmetric timing principle**: entrances carry the personality (springs, staggers, slower durations); exits are utilitarian — faster (~50–60% of entrance duration), with `var(--ease)` or `var(--sheet)`, no delays. Once the user is leaving, motion should get out of the way.
+
 ### Easing curves
 | Name | Value | Usage |
 |---|---|---|
@@ -264,8 +266,9 @@ Each card on a screen gets `--d: 0`, `--d: 1`, `--d: 2`, creating a cascading re
 ### View switching — fade + slide
 Inactive views are hidden with `opacity: 0; transform: translateY(16px)`. Active view transitions in:
 ```css
-.view { transition: opacity .34s var(--ease), transform .34s var(--ease); }
-.view.is-active { opacity: 1; transform: none; transition-delay: .05s; }
+/* exit: quick .2s · entrance: .34s with .05s delay */
+.view { transition: opacity .2s var(--ease), transform .2s var(--ease); }
+.view.is-active { opacity: 1; transform: none; transition: opacity .34s var(--ease) .05s, transform .34s var(--ease) .05s; }
 ```
 
 ### Bar chart — `growY`
@@ -287,15 +290,15 @@ Each circle gets `transition-delay: {i * 90 + 120}ms`. The legend progress bars 
 Same `growY` pattern as bar chart, with `transition: width .9s var(--ease)` on the fill element. Stagger: `delay = index * 70 + 150ms`.
 
 ### Bottom sheet — spring slide
-Sheets slide up from below using spring easing:
+Sheets spring up on open and leave quickly on close (drawer curve, no bounce):
 ```css
-.sheet { transform: translateY(105%); transition: transform .45s var(--spring); }
-.sheet.open { transform: translateY(0); }
+.sheet { transform: translateY(105%); transition: transform .22s var(--sheet); }
+.sheet.open { transform: translateY(0); transition: transform .45s var(--spring); }
 ```
 
 ### Scrim
 ```css
-.scrim { opacity: 0; transition: opacity .25s ease-out; backdrop-filter: blur(2px); }
+.scrim { opacity: 0; transition: opacity .2s var(--ease); backdrop-filter: blur(2px); }
 .scrim.open { opacity: 1; }
 ```
 
@@ -306,13 +309,12 @@ Sheets slide up from below using spring easing:
 ```
 
 ### Detail sheet — staggered content reveal
-Each section inside the detail modal animates independently with increasing delays:
+Each section inside the detail modal reveals on open with increasing delays, and all fade out together (fast, no delay) on close:
 ```css
-.detail-head   { transition: opacity .3s ease-out, transform .3s ease-out; }
-.detail-amt    { transition-delay: .06s; }
-.detail-rows   { transition-delay: .12s; }
-.detail-actions{ transition-delay: .18s; }
-.detail-section{ transition-delay: .22s; }
+/* entrance (on .sheet.open): .3s var(--ease) with delays .0s/.06s/.12s/.18s/.22s */
+/* exit (base rule): .12s var(--ease), no delay */
+.detail-head   { transition: opacity .12s var(--ease), transform .12s var(--ease); }
+.sheet.open .detail-amt { transition-delay: .06s; }
 ```
 Each starts at `opacity: 0; transform: translateY(10px)` and settles to `opacity: 1; transform: none`.
 
@@ -354,6 +356,14 @@ Active tab background is a pseudo-element that scales from 0 to 1 with spring ea
 @keyframes pop { 40% { transform: scale(1.025); } }
 ```
 
+### Balance swap
+The hero balance re-enters with a quick fade-up whenever the displayed value changes (currency switch, privacy toggle, new transaction):
+```css
+.balance { animation: balIn .28s var(--ease); }
+@keyframes balIn { from { opacity: 0; transform: translateY(5px); } }
+```
+Triggered by keying the balance block on its formatted value (`key={balIntFmt}`).
+
 ### New transaction flash
 ```css
 .tx.is-new { animation: txNew .5s var(--ease), txFlash 1.8s var(--ease); }
@@ -370,9 +380,10 @@ Applied via inline `animation-delay` based on row index.
 
 ### Toast
 ```css
-.toast { opacity: 0; transform: translate(-50%, 12px); transition: opacity .35s var(--ease), transform .35s var(--ease); }
-.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast { opacity: 0; transform: translate(-50%, 12px); transition: opacity .18s var(--ease), transform .18s var(--ease); }
+.toast.show { opacity: 1; transform: translate(-50%, 0); transition: opacity .3s var(--ease), transform .3s var(--ease); }
 ```
+Entrance .3s, exit .18s — retriggers are interruptible (transitions, not keyframes).
 
 ### Onboarding — slide between steps
 Steps slide in/out horizontally using keyframe pairs:
@@ -495,7 +506,7 @@ Pill-shaped notification, centered horizontally, 96px from bottom:
 ```css
 .toast { background: var(--ink); color: var(--bg); font: 600 12.5px 'Inter'; border-radius: 999px; }
 ```
-Fades in with slight upward slide. Auto-dismisses.
+Fades in with slight upward slide (.3s), auto-dismisses and leaves in .18s.
 
 ### Permission banner
 Slim banner below the app bar (Android only) nudging the user to grant notification access. Surface background, 14px bottom corners, accent "Grant" button, dismissible. Animates in via max-height + opacity; auto-hides once permission is granted.

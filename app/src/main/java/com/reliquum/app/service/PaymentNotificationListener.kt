@@ -40,9 +40,12 @@ class PaymentNotificationListener : NotificationListenerService() {
         /**
          * When true, skips the package filter — processes ALL notifications.
          * Enabled by default in debug builds for testing.
+         *
+         * 2026-09-25: package real confirmado via notif-reader
+         * (com.samsung.android.spay). Filtro ATIVADO.
          */
         @Volatile
-        var DEBUG_BYPASS_PACKAGE_FILTER = true
+        var DEBUG_BYPASS_PACKAGE_FILTER = false
     }
 
     /**

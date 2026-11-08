@@ -46,7 +46,7 @@ export function BarChart({ values, labels, selIdx, onSelect, format }: BarChartP
           <span className="bar-lb">{labels[i]}</span>
         </div>
       ))}
-      <div className={`chart-tip${selIdx >= 0 ? ' show' : ''}`} style={{ left: tipPos.left, top: tipPos.top }}>
+      <div className={`chart-tip${selIdx >= 0 ? ' show' : ''}`} style={{ transform: `translate(calc(${tipPos.left}px - 50%), ${tipPos.top}px)` }}>
         {selIdx >= 0 ? format(values[selIdx]) : ''}
       </div>
     </div>

@@ -11,7 +11,7 @@ import com.reliquum.app.domain.model.ParseResult
  * A regex extrai padrões monetários nos formatos:
  * - R$ 1.234,56
  * - $1,234.56
- * - 123.45
+ * - USD 3,78 (Samsung Wallet em moeda estrangeira, ex: "CRMH FOOD SERVICES USD  3,78")
  * - R$123,45
  *
  * O parser remove símbolos monetários, converte para Double e valida
@@ -28,11 +28,12 @@ class RegexTransactionParser : TransactionParser {
          * Aceita:
          * - "R$" opcional
          * - "$" opcional
+         * - "USD" (Samsung Wallet em moeda estrangeira, case-insensitive)
          * - Espaço opcional
          * - Números com separadores opcionais (, ou .)
          * - Parte decimal opcional
          */
-        private val AMOUNT_REGEX = Regex("""(?:R\$|\$)\s*([\d.,]+)""")
+        private val AMOUNT_REGEX = Regex("""(?:R\$|\$|USD)\s*([\d.,]+)""", RegexOption.IGNORE_CASE)
 
         /**
          * Palavras-chave que indicam que a notificação NÃO é uma compra
@@ -51,7 +52,8 @@ class RegexTransactionParser : TransactionParser {
          */
         private val PROMO_KEYWORDS = listOf(
             "cupom", "desconto", "promoção", "promocao", "promocional",
-            "economize", "economia", "cashback", "oferta", "aproveite", "off "
+            "economize", "economia", "cashback", "oferta", "aproveite",
+            "ganhe", "ganhou", "ganhar", "off "
         )
     }
 
@@ -142,7 +144,7 @@ class RegexTransactionParser : TransactionParser {
         val promoMatch = listOf(
             "cupom", "desconto", "promocao", "promocional",
             "economize", "economia", "cashback", "aproveite",
-            "ganhe", "oferta"
+            "ganhe", "ganhou", "ganhar", "oferta"
         ).any { lower.contains(it) }
         if (promoMatch) return true
 

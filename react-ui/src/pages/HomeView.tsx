@@ -67,7 +67,8 @@ export function HomeView({ state, actions }: HomeViewProps) {
             }
           </button>
         </div>
-        <div className="balance">
+        {/* key: replays the balIn swap animation whenever the displayed value changes */}
+        <div className="balance" key={balIntFmt}>
           <span className="cur">{SYM[state.currency]}</span>
           <span className="int">{balIntFmt}</span>
           <span className="cents">{state.privacy ? '' : ',' + balDec}</span>

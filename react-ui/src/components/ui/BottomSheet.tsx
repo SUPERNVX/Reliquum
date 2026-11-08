@@ -21,6 +21,7 @@ interface BottomSheetProps {
 
 export function BottomSheet({ open, type, amtStr, chip, currency, userCats, onClose, onTypeChange, onAmtChange, onChipChange, onConfirm }: BottomSheetProps) {
   const grabRef = useRef<HTMLDivElement>(null);
+  const startTs = useRef(0);
   const [dragStart, setDragStart] = useState<number | null>(null);
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -28,6 +29,7 @@ export function BottomSheet({ open, type, amtStr, chip, currency, userCats, onCl
   const handleGrabDown = useCallback((e: React.PointerEvent) => {
     setDragStart(e.clientY);
     setDragging(true);
+    startTs.current = Date.now();
     grabRef.current?.setPointerCapture(e.pointerId);
   }, []);
 
@@ -44,7 +46,10 @@ export function BottomSheet({ open, type, amtStr, chip, currency, userCats, onCl
     setDragStart(null);
     setDragging(false);
     setOffset(0);
-    if (dy > 90) onClose();
+    // Velocity-based dismissal: a fast downward flick closes even below the threshold
+    const dt = Math.max(Date.now() - startTs.current, 1);
+    const fast = dy > 0 && dy / dt > 0.11;
+    if (dy > 90 || fast) onClose();
   }, [dragStart, onClose]);
 
   const handleKey = useCallback((k: string) => {

@@ -6,13 +6,15 @@ package com.reliquum.app.service
  */
 object NotificationUtils {
 
-    private val AMOUNT_PATTERN = Regex("""(?:R\$|\$)\s*[\d.,]+""")
+    private val AMOUNT_PATTERN = Regex("""(?:R\$|\$|USD)\s*[\d.,]+""", RegexOption.IGNORE_CASE)
 
     /**
      * Extracts the merchant name from Samsung Pay notification text
-     * by removing the last amount pattern (e.g., "R$ 5,40").
+     * by removing the last amount pattern (e.g., "R$ 5,40", "USD  3,78").
      *
-     * Samsung Pay text format: "MERCHANT NAME R$ 5,40"
+     * Samsung Pay text formats:
+     * - "MERCHANT NAME R$ 5,40"
+     * - "CRMH FOOD SERVICES USD  3,78" (foreign currency)
      */
     fun extractMerchantFromText(text: String): String {
         val match = AMOUNT_PATTERN.findAll(text).lastOrNull()

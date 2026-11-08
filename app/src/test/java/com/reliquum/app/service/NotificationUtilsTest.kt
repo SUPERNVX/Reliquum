@@ -80,6 +80,13 @@ class NotificationUtilsTest {
         assertEquals("STORE R 50,00", result)
     }
 
+    @Test
+    fun `extract merchant from real Samsung Wallet USD text`() {
+        // Formato capturado via notif-reader em 2026-09-25
+        val result = NotificationUtils.extractMerchantFromText("CRMH FOOD SERVICES USD  3,78")
+        assertEquals("CRMH FOOD SERVICES", result)
+    }
+
     // ── isDuplicate ──────────────────────────────────────────
 
     @Test

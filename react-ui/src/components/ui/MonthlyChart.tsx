@@ -56,7 +56,7 @@ export function MonthlyChart({ labels, income, spent, format }: MonthlyChartProp
           );
         })}
       </div>
-      <div className={`chart-tip${selIdx >= 0 ? ' show' : ''}`} style={{ left: tipPos.left, top: tipPos.top }}>
+      <div className={`chart-tip${selIdx >= 0 ? ' show' : ''}`} style={{ transform: `translate(calc(${tipPos.left}px - 50%), ${tipPos.top}px)` }}>
         {selIdx >= 0 && (
           <div className="chart-tip-inner">
             <span className="chart-tip-val income">{format(income[selIdx])}</span>
