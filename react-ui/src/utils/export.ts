@@ -1,4 +1,5 @@
 import type { CurrencyCode, Transaction } from '../types';
+import { RATES } from '../data/constants';
 
 export type ExportKind = 'day' | 'week' | 'month' | 'year' | 'all';
 
@@ -68,7 +69,8 @@ function csvCell(v: unknown): string {
 export function toCsv(tx: Transaction[], currency: CurrencyCode): string {
   const rows: unknown[][] = [['Date', 'Name', 'Category', `Amount (${currency})`, 'Note']];
   for (const t of tx) {
-    rows.push([t.iso, t.name, t.cat, t.amt.toFixed(2), t.note || '']);
+    // t.amt is internal USD; the CSV is written in the display currency.
+    rows.push([t.iso, t.name, t.cat, (t.amt * RATES[currency]).toFixed(2), t.note || '']);
   }
   return rows.map(r => r.map(csvCell).join(',')).join('\n');
 }

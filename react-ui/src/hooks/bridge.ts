@@ -52,7 +52,6 @@ declare global {
   interface Window {
     ReliquumBridge?: {
       getBalance: () => string;
-      updateBalance: (value: string) => void;
       getTransactions: () => string;
       getAppInstallTime: () => string;
       isMonitoring: () => string;

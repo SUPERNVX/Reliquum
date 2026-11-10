@@ -59,11 +59,6 @@ export function ProfileView({ state, actions }: ProfileViewProps) {
           <button className="switch" role="switch" aria-checked={state.theme === 'dark'} aria-label="Dark appearance" onClick={() => actions.setTheme(state.theme === 'dark' ? 'light' : 'dark')} />
         </div>
         <div className="set-row">
-          <span className="set-ic"><Icon name="i-bell" size={18} /></span>
-          <b>Notifications</b>
-          <button className="switch" role="switch" aria-checked={state.notif} aria-label="Notifications" onClick={actions.toggleNotif} />
-        </div>
-        <div className="set-row">
           <span className="set-ic"><Icon name="i-coin" size={18} /></span>
           <b>Currency</b>
           <SegmentedControl

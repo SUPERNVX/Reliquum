@@ -56,21 +56,6 @@ class ReactBridge(
     }
 
     @JavascriptInterface
-    fun updateBalance(value: String) {
-        try {
-            val v = value.toDoubleOrNull()
-            if (v != null && v >= 0) {
-                runWrite {
-                    balanceManager.updateBalance(v)
-                    bridgeCache?.refresh()
-                }
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "updateBalance error", e)
-        }
-    }
-
-    @JavascriptInterface
     fun getTransactions(): String {
         return try {
             // Read from cache (instant, no blocking) or fallback to DB

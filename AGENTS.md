@@ -285,9 +285,9 @@ amt = roomAmount / RATES[nativeCurrency]  // then sign with isExpense
 
 `RATES = { USD: 1, EUR: 0.92, BRL: 4.97 }` by default, persisted at `reliquum-rates`, editable in Profile (EUR/BRL per 1 USD). Saving rates calls `window.location.reload()` so module-level `RATES` is rebuilt. Use `getRates()` if you need the freshest values without a reload.
 
-### Known caveat
+### CSV currency
 
-`toCsv()` currently writes `t.amt` (internal USD) while the header labels the amount with the selected display currency. Verify/fix this if export amounts are reported wrong; do not silently change the CSV contract without checking import (`parseCsv` expects display-currency values). If you fix it, update both sides and the dedup key.
+`toCsv()` writes amounts in the **display currency** (`t.amt * RATES[currency]`), matching the `Amount (<currency>)` header and `parseCsv`, which reads display-currency values. Keep `toCsv`, `parseCsv`, and the import dedup key in sync if this ever changes.
 
 ### Rounding
 
@@ -302,7 +302,6 @@ Manual entry/import rounds to 2 decimals with `Math.round(x * 100) / 100`. Keep 
 | Kotlin method | JS wrapper | Returns / semantics |
 |---|---|---|
 | `getBalance()` | `fetchBalance()` | `{success, balance}`; cache-first |
-| `updateBalance(value)` | — | no JSON; sets absolute balance (non-negative) |
 | `getTransactions()` | `fetchTransactions()` | `{success, transactions:[...]}`; cache-first |
 | `isMonitoring()` | `checkMonitoring()` | `{monitoring: boolean}` (no `success`) |
 | `toggleMonitoring()` | `toggleMonitoring()` | `{success, monitoring}` or `{success:false, error, message}` |
@@ -326,7 +325,7 @@ Manual entry/import rounds to 2 decimals with `Math.round(x * 100) / 100`. Keep 
 - Transaction lookup falls back to `getByTimestamp(id)` (within ±100 ms) because the UI's optimistic id is `Date.now()` while Room uses autoincrement. Keep that fallback.
 - `exportCsv` returns immediately after handing CSV to `MainActivity`; the user then picks a destination via SAF `ActivityResultContracts.CreateDocument("text/csv")`. If the bridge/picker is unavailable, the JS fallback downloads a Blob.
 - `deleteTransaction` is a hard delete in the UI's "Revert" action too (product decision).
-- Add/remove/edit all call `bridgeCache.refresh()` (or `forceRefresh`) after writes.
+- Add/remove/edit all call `bridgeCache.refresh()` after writes.
 
 ### `BridgeCache`
 
@@ -432,7 +431,7 @@ Important actions:
 - `openDetail(tx)` **closes the add sheet** — overlays are mutually exclusive
 - `removeTx` → optimistic remove + `deleteTransaction` bridge + refresh balance
 - `updateTx` → display amount → USD + native, updates state and detail, calls `updateTransaction`, reloads
-- `addTx` → optimistic insert, bridge write, remove optimistic entry, reload real data
+- `addTx` → optimistic insert, bridge write, remove optimistic entry, reload real data. It reads the draft from `draftRef` (never `state.chip`, which is stale inside the stable callback) and defaults the merchant name to the selected category label.
 - `importTxs` → dedup + bridge writes + reload
 - `addCat` / `updateCat` / `removeCat` → localStorage + state; removal reassigns affected transactions to `other` via the bridge
 - `updateTxCat`, `updateTx`
@@ -460,7 +459,7 @@ Keep callbacks stable (`useCallback` + refs). `App.tsx` effects depend on the `a
 - **Home**: balance hero, week/month chart, quick pills, recent transactions; privacy toggle hides amounts.
 - **Activity**: full transaction list grouped by day, row click → detail; category icon/color; empty state.
 - **Insights**: donut of expense totals using custom category colors; monthly envelopes include built-in expense categories + custom expense categories (`kind !== 'income'`); `BudgetBar` currently receives `budget=0`.
-- **Profile**: theme, notifications switch, display currency, EUR/BRL rate editor (reloads), export/import, reset, monitoring/permission status. The old "Connected to Android · …" footer was removed — do not re-add it.
+- **Profile**: theme, display currency, EUR/BRL rate editor (reloads), export/import, reset, monitoring/permission status. The fake "Notifications" switch and the old "Connected to Android · …" footer were removed — do not re-add them.
 - **Onboarding**: name + native currency; completed profile is persisted and gates the app.
 - **PermissionBanner**: shown below AppBar when notification access is missing.
 

@@ -5,10 +5,9 @@ interface AppBarProps {
   userName: string;
   onBell: StoreActions['toast'];
   onAvatar: () => void;
-  hasNotif: boolean;
 }
 
-export function AppBar({ userName, onBell, onAvatar, hasNotif }: AppBarProps) {
+export function AppBar({ userName, onBell, onAvatar }: AppBarProps) {
   const { greeting, dateStr } = useMemo(() => {
     const h = new Date().getHours();
     const g = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
@@ -25,9 +24,9 @@ export function AppBar({ userName, onBell, onAvatar, hasNotif }: AppBarProps) {
         <h1 className="greet">{greeting}, <em>{userName}</em></h1>
       </div>
       <div className="appbar-actions">
-        <button className="icon-btn" aria-label="Notifications" onClick={() => onBell(hasNotif ? 'You\u2019re all caught up' : 'Notifications muted')}>
+        <button className="icon-btn" aria-label="Notifications" onClick={() => onBell('You\u2019re all caught up')}>
           <svg className="ic"><use href="#i-bell"/></svg>
-          <span className={`badge${hasNotif ? '' : ' off'}`}></span>
+          <span className="badge"></span>
         </button>
         <button className="avatar" aria-label="Profile" onClick={onAvatar}>{initial}</button>
       </div>

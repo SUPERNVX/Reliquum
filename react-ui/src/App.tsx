@@ -107,7 +107,7 @@ export default function App() {
           <div className="screen">
             <div className="island" />
             <StatusBar />
-            <AppBar userName={state.userProfile.name} onBell={actions.toast} onAvatar={() => actions.setView('profile')} hasNotif={state.notif} />
+            <AppBar userName={state.userProfile.name} onBell={actions.toast} onAvatar={() => actions.setView('profile')} />
             {/* Notification permission banner — sits below AppBar in natural flow */}
             <PermissionBanner
               bridgeAvailable={state.bridgeAvailable}

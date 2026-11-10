@@ -101,16 +101,6 @@ class BridgeCacheTest {
     }
 
     @Test
-    fun `forceRefresh updates cache asynchronously`() = runTest {
-        coEvery { balanceRepo.getBalance() } returns 500.0
-        balanceFlow.value = 500.0
-
-        cache.forceRefresh()
-
-        assertEquals(500.0, cache.getBalance(), 0.001)
-    }
-
-    @Test
     fun `stop cancels the scope`() = runTest {
         cache.start()
         cache.stop()

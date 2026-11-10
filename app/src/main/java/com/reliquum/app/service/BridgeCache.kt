@@ -76,16 +76,6 @@ class BridgeCache(
         _transactions.value = transactionRepo.getAllTransactions().first()
     }
 
-    /**
-     * Non-suspend forced refresh — launches a coroutine to re-read from Room DB.
-     * Use after write operations to ensure the cache is immediately up to date.
-     */
-    fun forceRefresh() {
-        scope.launch {
-            refresh()
-        }
-    }
-
     fun stop() {
         scope.cancel()
         Log.d(TAG, "BridgeCache stopped")

@@ -67,8 +67,13 @@ export function BottomSheet({ open, type, amtStr, chip, currency, userCats, onCl
 
   const builtInCats = type === 'expense' ? EXP_CATS : INC_CATS;
   const allCats = userCats ? { ...CATS, ...userCats } : CATS;
-  // User-created categories that aren't already in the built-in list
-  const userCatKeys = userCats ? Object.keys(userCats).filter(k => !builtInCats.includes(k)) : [];
+  // User-created categories that aren't built-in and belong to the active tab.
+  // Legacy entries without `kind` default to expense (previous behaviour).
+  const userCatKeys = userCats
+    ? Object.entries(userCats)
+        .filter(([k, cfg]) => !builtInCats.includes(k) && (cfg.kind ?? 'expense') === type)
+        .map(([k]) => k)
+    : [];
   const cats = [...builtInCats, ...userCatKeys];
   const [intPart, decPart] = amtStr.split('.');
   const displayVal = Number(intPart).toLocaleString(CURRENCY_LOCALE[currency]) + (decPart !== undefined ? '.' + decPart : '');

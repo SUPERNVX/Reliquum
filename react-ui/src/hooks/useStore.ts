@@ -140,7 +140,6 @@ export interface StoreState {
   resetOpen: boolean;
   importOpen: boolean;
   theme: 'light' | 'dark';
-  notif: boolean;
   newId: number | null;
   toastMsg: string;
   userCats: Record<string, CategoryConfig>;
@@ -180,7 +179,6 @@ export interface StoreActions {
   openImport: () => void;
   closeImport: () => void;
   setTheme: (t: 'light' | 'dark') => void;
-  toggleNotif: () => void;
   removeTx: (id: number) => void;
   updateTx: (txId: number, updates: { name: string; iso: string; time: string; amount: number }) => void;
   addTx: () => void;
@@ -225,7 +223,6 @@ export function useStore() {
       resetOpen: false,
       importOpen: false,
       theme: loadTheme(),
-      notif: true,
       newId: null,
       toastMsg: '',
       userCats: loadUserCats(),
@@ -423,10 +420,6 @@ export function useStore() {
     setState(s => ({ ...s, theme: t }));
   }, []);
 
-  const toggleNotif = useCallback(() => {
-    setState(s => ({ ...s, notif: !s.notif }));
-  }, []);
-
   // ── Transactions ───────────────────────────────────────────
 
   const removeTx = useCallback((id: number) => {
@@ -474,11 +467,12 @@ export function useStore() {
   }, [loadFromBridge]);
 
   const addTx = useCallback(() => {
-    const { amtStr, type, chip } = draftRef.current;
+    const { amtStr, type, chip: chipKey } = draftRef.current;
     const rawV = Math.round(parseFloat(amtStr) * 100) / 100;
     if (!(rawV > 0)) return;
     const isExpense = type !== 'income';
-    const merchant = chip;
+    // Default merchant name = selected category label (custom cats included).
+    const catLabel = ({ ...CATS, ...loadUserCats() }[chipKey])?.label ?? chipKey;
     const v = rawV / RATES[currencyRef.current];
     const nativeAmount = rawV * RATES[nativeCurrencyRef.current] / RATES[currencyRef.current];
     const ts = Date.now();
@@ -490,8 +484,8 @@ export function useStore() {
       const iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       const newT: Transaction = {
         id: ts,
-        name: s.chip,
-        cat: s.chip,
+        name: catLabel,
+        cat: chipKey,
         amt: isExpense ? -v : v,
         day: 'Today',
         time: String(h).padStart(2, '0') + ':' + m,
@@ -508,8 +502,8 @@ export function useStore() {
 
     if (bridgeRef.current) {
       const ok = isExpense
-        ? recordTransaction(merchant, nativeAmount, state.chip)
-        : recordIncomeTransaction(merchant, nativeAmount, state.chip);
+        ? recordTransaction(catLabel, nativeAmount, chipKey)
+        : recordIncomeTransaction(catLabel, nativeAmount, chipKey);
       if (!ok) {
         setState(s => ({ ...s, tx: s.tx.filter(t => t.id !== ts) }));
         return;
@@ -708,7 +702,6 @@ export function useStore() {
       resetOpen: false,
       importOpen: false,
       theme: 'light',
-      notif: true,
       newId: null,
       toastMsg: '',
       userCats: {},
@@ -746,7 +739,6 @@ export function useStore() {
       openImport,
       closeImport,
       setTheme,
-      toggleNotif,
       removeTx,
       updateTx,
       addTx,
@@ -769,7 +761,7 @@ export function useStore() {
     setView, setCurrency, togglePrivacy, setChartMode, setSelIdx, toggleExpanded,
     setType, setAmtStr, setChip, openSheet, closeSheet, openDetail, closeDetail,
     openExport, closeExport, openReset, closeReset, openImport, closeImport,
-    setTheme, toggleNotif, removeTx, updateTx, addTx, importTxs, toast,
+    setTheme, removeTx, updateTx, addTx, importTxs, toast,
     addCat, updateCat, removeCat, updateTxCat, setOnboardingName,
     setOnboardingCurrency, completeOnboarding, loadFromBridge,
     toggleMonitoringAction, openNotificationSettingsAction,
