@@ -18,7 +18,7 @@ A local-first Android personal-finance app. It passively captures **Samsung Wall
 | Item | Value |
 |---|---|
 | Android package / applicationId | `com.reliquum.app` |
-| compileSdk / targetSdk / minSdk | 37 / 34 / 24 |
+| compileSdk / targetSdk / minSdk | 37 / 36 / 24 |
 | AGP / Gradle / KSP | 9.5.1 / 9.9.0 / 2.3.13 |
 | Kotlin | 2.2.10 via AGP **built-in Kotlin** (no `kotlin-android` plugin) |
 | JDK for Gradle | 17+ (JDK 21 no ambiente atual) |
@@ -200,7 +200,7 @@ If Gradle cannot find Java, point `JAVA_HOME` at a JDK **17 or newer** (AGP 9.5 
   }
   ```
 - KSP is versioned independently (`com.google.devtools.ksp` 2.3.13) and supports built-in Kotlin.
-- `compileSdk = 37`, `targetSdk = 34` (will move to 36 in the next step).
+- `compileSdk = 37`, `targetSdk = 36`. Predictive back is on by default for targetSdk 36; the app does not intercept back.
 
 Device helpers:
 
