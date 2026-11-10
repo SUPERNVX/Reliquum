@@ -18,8 +18,9 @@ A local-first Android personal-finance app. It passively captures **Samsung Wall
 | Item | Value |
 |---|---|
 | Android package / applicationId | `com.reliquum.app` |
-| compileSdk / targetSdk / minSdk | 36 / 34 / 24 |
-| Kotlin / AGP / KSP | 2.3.21 / 8.13.2 / 2.3.13 |
+| compileSdk / targetSdk / minSdk | 37 / 34 / 24 |
+| AGP / Gradle / KSP | 9.5.1 / 9.9.0 / 2.3.13 |
+| Kotlin | 2.2.10 via AGP **built-in Kotlin** (no `kotlin-android` plugin) |
 | JDK for Gradle | 17+ (JDK 21 no ambiente atual) |
 | Room DB name / version | `reliquum_database` / 5 |
 | UI stack | React 19.3, Vite 8.3, Tailwind CSS 4.3, TypeScript 6.0, `lucide-react` 1.70 |
@@ -187,7 +188,19 @@ $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
 .\gradlew.bat installDebug
 ```
 
-If Gradle cannot find Java, point `JAVA_HOME` at a JDK **17 or newer** (AGP 8.13 supports 17–21; this repo builds with the Android Studio JBR 21).
+If Gradle cannot find Java, point `JAVA_HOME` at a JDK **17 or newer** (AGP 9.5 requires JDK 17+; this repo builds with the Android Studio JBR 21).
+
+### Toolchain notes (AGP 9)
+
+- The project uses AGP's **built-in Kotlin**: `org.jetbrains.kotlin.android` must **not** be applied. Kotlin compiler options live in the top-level `kotlin { compilerOptions { … } }` block.
+- AGP 9.5.1 pins Kotlin **2.2.10**. To use a newer compiler, add the KGP classpath override to the root build file (documented AGP recipe):
+  ```kotlin
+  buildscript {
+      dependencies { classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21") }
+  }
+  ```
+- KSP is versioned independently (`com.google.devtools.ksp` 2.3.13) and supports built-in Kotlin.
+- `compileSdk = 37`, `targetSdk = 34` (will move to 36 in the next step).
 
 Device helpers:
 
