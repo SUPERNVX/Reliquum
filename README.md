@@ -2,12 +2,21 @@
 
 **Reliquum** is a personal finance Android app that automatically records Samsung Pay/Wallet transactions as they happen — no manual entry needed, no cloud sync, no ads.
 
+## Download
+
+- **APK:** [Reliquum.apk](https://github.com/SUPERNVX/Reliquum/releases/download/v1.0.0/Reliquum.apk) (release v1.0.0)
+- **Requirements:** Android 7.0+ (minSdk 24), Samsung Wallet / Samsung Pay (Brazil)
+- **Install:** enable "Install unknown apps" for your browser/file manager, open the APK, then grant notification access inside the app.
+
+All processing is on-device. The app requests no Internet permission.
+
 ## How It Works
 
 1. You **onboard** with your name and native currency (BRL/USD/EUR)
 2. You **grant notification access** — Reliquum runs a foreground service that listens for Samsung Pay notifications
-3. You **set an initial balance** and go about your day
-4. When you tap your phone at a store, Samsung Pay posts a notification → Reliquum intercepts it → parses the merchant & amount → deducts from your balance → saves to Room DB → React UI updates *instantly*
+3. When you tap your phone at a store, Samsung Pay posts a notification → Reliquum intercepts it → parses the merchant & amount → deducts from your balance → saves to Room DB → React UI updates *instantly*
+
+Manual expenses/income, custom categories, CSV export/import and multiple display currencies are supported.
 
 All data stays on-device. No accounts, no servers, no subscriptions.
 
@@ -30,17 +39,18 @@ Samsung Pay ──→ NotificationListenerService ──→ BalanceManager ─�
 | Layer | Technology | Role |
 |-------|-----------|------|
 | **Backend** | Kotlin + Room DB + Coroutines | Transaction capture, balance management, persistence |
-| **Frontend** | React 19 + Vite + Tailwind CSS v4 | UI rendered in a fullscreen WebView |
+| **Frontend** | React 19 + Vite 8 + Tailwind CSS v4 | UI rendered in a fullscreen WebView |
 | **Bridge** | `@JavascriptInterface` + JSON | Bi-directional communication between JS ↔ Kotlin |
 | **Monitoring** | `NotificationListenerService` + Foreground Service | Real-time Samsung Pay notification capture |
 | **Push** | `evaluateJavascript` | Instant React UI updates when new transactions arrive |
 
 ### Stack
 
-- **React 19** with Vite 8, Tailwind CSS v4
-- **Kotlin** with Android Jetpack (Room, Coroutines, Flow, KSP)
+- **React 19** with Vite 8, Tailwind CSS v4, TypeScript
+- **Kotlin** (AGP built-in Kotlin) with Android Jetpack (Room, Coroutines, Flow, KSP)
 - **NotificationListenerService** for passive transaction capture
 - **BridgeCache** with reactive StateFlow collectors — zero polling
+- **Toolchain:** Gradle 9.9.0 · AGP 9.5.1 · Kotlin 2.2.10 (built-in) · KSP 2.3.13 · compileSdk 37 · targetSdk 36 · minSdk 24
 
 ## Project Structure
 
@@ -53,7 +63,7 @@ Samsung Pay ──→ NotificationListenerService ──→ BalanceManager ─�
 ├── react-ui/                     # React frontend
 │   └── src/                      # Components, pages, hooks, styles
 ├── notif-reader/                 # Standalone notification inspection app (saves to JSON)
-└── build.gradle.kts              # AGP 8.13.2
+└── build.gradle.kts              # AGP 9.5.1
 ```
 
 ## Building
@@ -71,11 +81,13 @@ JAVA_HOME="path/to/jdk" bash gradlew installDebug
 ## Testing
 
 ```bash
-bash gradlew test  # 125+ JVM unit tests (MockK, JUnit)
+bash gradlew :app:testDebugUnitTest  # 139 JVM unit tests (MockK, JUnit, Kotest)
 ```
-
-A companion **NotificationSimulator** app posts test notifications in Samsung Pay format to validate the capture pipeline without real purchases.
 
 ## Status
 
-Production-ready for personal use. Tested on Samsung Galaxy S24 (Android 16) with Samsung Wallet. The NotificationListenerService captures transactions in real time via push (see `FUTURE_PHASES.md` for the plan to whitelist the real Samsung Wallet package and reject non-purchase notifications like Pix and coupons).
+Production-ready for personal use. Tested on Samsung Galaxy S24 (Android 16) with Samsung Wallet.
+
+## License
+
+[MIT](LICENSE)
